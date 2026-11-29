@@ -205,7 +205,7 @@ total=13154 | older_than_task_cutoff(2026-08-30 15:28:21)=145 | oldest=2026-08-3
 
 | 方案 | 做法 | 说明 |
 |---|---|---|
-| **A（推荐）** | 给 `LogRetentionTaskSmokeTest` 加 `@Disabled` 或 `@Tag("destructive")`，并从默认 surefire 执行集排除（`<excludedGroups>` / `groups` 配置） | 成本最低，立刻断掉"每次 mvn test 都删数据" → **✅ 2026-11-28 已实施（commit `ce7fb73`）** |
+| **A（推荐）** | 给 `LogRetentionTaskSmokeTest` 加 `@Disabled` 或 `@Tag("destructive")`，并从默认 surefire 执行集排除（`<excludedGroups>` / `groups` 配置） | 成本最低，立刻断掉"每次 mvn test 都删数据" → **✅ 2026-11-28 已实施（commit `ce7fb73`）**。⚠️ 更正（2026-11-29）：`backend/pom.xml` 无 surefire 显式配置，`<excludedGroups>` / `groups` 分组排除当前不可用，实际只能靠 `@Disabled` 逐个标记（见 I214 §1.2 / §6.2） |
 | **B（推荐，与 A 组合）** | 注入 mock 的 `SysLogMapper`，断言"调用了几次 `delete` 方法、传入了什么 cutoff"，**不真删** | 把 T02-3 从"跑真任务"降级为"验 SQL 构造逻辑"，保住测试价值 |
 | C | 若必须测真实清理，指向**专用测试库**并要求显式开关（如 `-Dtest.destructive=true`） | 需要额外维护一套测试库与开关约定，成本最高 |
 
