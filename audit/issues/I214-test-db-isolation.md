@@ -1,12 +1,12 @@
 # I214 — 测试直连业务库 `meiyetec` 无任何隔离：34 个测试类真实写库、仅 1 个用 `@Transactional`、部分清理条件可误删真实数据
 
-> **状态**：**Open（仅登记，不修；第 0 期 Q5 已单独修复）**
+> **状态**：**Open（第 0 期 Q5 已修；第 1 期隔离验证已完成 2026-12-01；第 2 / 3 期未执行）**
 > **严重度**：**P1**
 > **P1 理由**：`mvn test` 每次执行都会对 461 张表的业务库 `meiyetec` 产生**真实写操作**（实测全量跑测 1672 INSERT + 5022 UPDATE + 3 DELETE）；34 个测试文件含写库语句，仅 1 个用 `@Transactional` 可回滚；其中至少 2 处清理条件可命中**真实业务数据**（Q5 已修，另有 I213 的 `sys_log` 已 `@Disabled`）。这是 I193 类脏数据持续增长的稳定来源，也是「`mvn test` 不能进 CI」的根本原因。
 > **发现日期**：2026-11-29（I197 第 1 批 P3 过程中暴露数据漂移，本轮专项调查）
 > **登记人**：Cursor
 > **绑定基线**：HEAD `6e70156`（Q5 修复已落地）
-> **验证等级**：**静态 VERIFIED**（配置/依赖/注解全量检索）+ **运行期 VERIFIED**（P3 全量跑测的前后 dump 比对，见 F176 §5）；隔离方案**未实施**
+> **验证等级**：**静态 VERIFIED**（配置/依赖/注解全量检索）+ **运行期 VERIFIED**（P3 全量跑测的前后 dump 比对，见 F176 §5）+ **运行期 VERIFIED**（第 1 期隔离试点实测，见 §8）
 > **关联**：**I197**（§4.5 已登记同一观察；本条为独立立项与方案设计）、**I213**（`sys_log` 被删，已 `@Disabled` 止血）、**I193**（本地库脏数据）、**F176**（数据漂移证据）
 > **证据目录**：`audit/evidence/F176-i197-p3-jwt-secret-fix/`
 
@@ -202,10 +202,10 @@ I213 §3 方案 A 写「加 `@Disabled` 或 `@Tag("destructive")`，并从默认
 
 ## 7. 边界声明
 
-- 本条为**纯登记 + 方案设计**，**未修改任何业务代码**、**未新增 compose service**、**未新增可执行脚本**、**未建测试库**、**未写库**、**未执行 DDL**。
+- 本条主体仍为**纯登记 + 方案设计**；**唯一例外是 §8 第 1 期执行记录**（2026-12-01）：那是**验证性执行**，零仓库文件改动、零业务代码改动、零 DDL 对业务库，测试库为独立容器 `meiyetec-mysql-test` + 独立 volume `qiaopm_mysql_test-data`（端口 3309），与业务库数据卷**完全隔离**。除此之外：**未新增 compose service**、**未新增可执行脚本入库**、**未对业务库写库**。
 - §3.1 的 Q5 修复属**测试代码改动**，已单独提交 `6e70156`，不含在本文档提交内。
 - 所有结论基于：`pom.xml` / `application*.yml` / `docker-compose.yml` / 测试源码全量检索 + 运行期日志（`.audit-tmp/p3-mvn-test.log`）+ F176 §5 的 dump 前后比对。
-- **页面级验证 UNVERIFIED**（本批未打开浏览器）；**隔离方案可行性 UNVERIFIED**（第 1 期试点前无法确认种子缺口）。
+- **页面级验证 UNVERIFIED**（本批未打开浏览器）；**第 1 期可行性已 VERIFIED**（§8.2 实测），**第 2 期「34 类迁移 + 种子缺口评估」仍 UNVERIFIED**。
 - §5.1 第 1 / 3 / 4 / 5 / 6 项为本轮新增确认（2026-11-30）：第 1 / 2 / 4 / 6 项为**静态分析 + 运行期 SQL 查询**结论（`information_schema` 对象统计、`crm_wallet` / `crm_wallet_transaction` 外键与 `tenant_id` 分布、`FlywayAutoBaseliner.java:43` 源码、`backend/src/test/resources/application.yml` 全文），第 5 项为**方案拍板**（方案 A）；**未修改任何业务代码、未建测试库、未执行 DDL、未写库**。
 - 未触达 `/dashboard`、`/mh/visual`、`/mh/consent`。
 - `audit/issues/issue-register.md` **本轮不写入**（单独批次）。
