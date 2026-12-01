@@ -165,18 +165,18 @@
 | **第 2 期** | 34 个写库类逐个迁移到 `meiyetec_test` | 第 1 期跑通 + 种子缺口收敛 | 中高 |
 | **第 3 期** | CI 守门：扫 `DELETE FROM x` 无 `WHERE`、扫测试 yml 指向业务库、扫 `@SpringBootTest` 未加 `@Transactional` 且含写库语句 | 第 2 期完成 | 低 |
 
-### 5.1 第 1 期必须先回答的问题（状态更新：2026-11-30）
+### 5.1 第 1 期必须先回答的问题（状态更新：2026-12-01 —— 6 项全部有结论）
 
 | # | 问题 | 状态 | 结论 |
 |---|---|---|---|
-| 1 | **最小种子数据清单** | **已大幅收敛** | 试点类 `PosControllerTenantIsolationTest` **无需预置种子**（`sys_tenant` / `sys_user` 由测试 `@BeforeAll` 自插）：它在 `@BeforeAll` 里 `INSERT IGNORE` 了 `sys_tenant`(id=900001/900002) 与 `sys_user`(id=900001/900002)，`crm_member` / `crm_wallet` / `pos_order` / `pos_order_item` / `pos_payment` / `crm_wallet_transaction` 全部由测试方法自建。唯一引用外部值 `crm_member.store_id = 1`，但 `crm_member.store_id` 无 FK 指向 `pos_store` → 空库不报错 |
-| 2 | **试点类选哪个** | **改判** | 由 `BookingRoomConflictTest` / `BookingCreateConflictTest` 改为 **`PosControllerTenantIsolationTest`**。理由：前两者在 **I197 §2.5 E 类**中本身就是**已知失败用例**（房间/员工冲突判定与预期不符），用它们当试点会把"测试库隔离问题"与"契约漂移问题"混在一起；`PosControllerTenantIsolationTest` 实测 `Tests run: 7, Failures: 0, Errors: 0`（Q5 修复 `6e70156` 后验证），且全部夹具自建。⚠️ **试点跑通的证明范围有限**：它自建全部夹具 → 只证明「空库结构可用 + 测试能连上测试库」，**不证明种子数据够**；其余 33 个依赖预置数据的写库类，其种子缺口在第 2 期开工前**仍未评估** |
-| 3 | **测试固定账号**（`admin/123456` / tenant 1 / store 1） | **试点类不依赖** | 试点类不登录、不依赖 `admin` / tenant 1 / store 1。第 2 期迁移其余 33 个写库类时才需覆盖该账号族 |
-| 4 | **`FlywayAutoBaseliner` 是否会污染测试库** | **已确认** | `flyway.boot-baseline` 默认 **true**（唯一实现点 `backend/src/main/java/com/meiyetec/config/FlywayAutoBaseliner.java:43` = `@Value("${flyway.boot-baseline:true}")`；全仓 `backend/src` 的 yml/properties **无任何**该键设置 → 生效值 true）。其行为：若 `flyway_schema_history` **不存在**且探测到 6 张 legacy 表之一存在 → 手写一行 `version='0', type='BASELINE'`；若 history 表**已存在** → 打印 `[FLYWAY] flyway_schema_history already exists → skip auto-baseline` 并 return |
-| 5 | **测试库 Flyway 处置** | **已拍板：方案 A** | `backend/src/test/resources/application.yml`（22 行）**无 `flyway:` 段** → 走默认值 `baseline-on-migrate=false` / `baseline-version=1` / `locations=classpath:db/migration` / `clean-disabled=false`；而 `db/migration/` 仅 `V1__init_baseline.sql`（53,645 B，UTF-8 BOM + **GBK mojibake**，75 行单引号未闭合）→ apply 必然 SQL syntax error。且 `db/migration/` 只有 **36** 张表，而 `meiyetec` 实有 **460 张 BASE TABLE**（另有 1 个 VIEW 等，合计 **461** 个对象），其余来自 `db/sql/` 178 个脚本（不在 Flyway locations 内）→ **Flyway 无从建表**。<br>**方案 A（采用）**：dump 含 history 空表结构 + 从生产库导出 `installed_rank=1` 那一行（`version='2'` / `type='BASELINE'` / `description='pre-flyway schema (...)'` / `installed_on=2026-10-15`）导入 → `FlywayAutoBaseliner` 见到 history 表存在直接 skip，Flyway 见到 version=2 跳过 V1 → 启动正常。<br>第 1 期执行用命令：<br>`docker exec meiyetec-mysql mysqldump -uroot -proot123456 --no-data --routines --triggers --single-transaction meiyetec > schema.sql`<br>`docker exec meiyetec-mysql mysqldump -uroot -proot123456 --no-create-info --where="installed_rank=1" meiyetec flyway_schema_history > baseline.sql`<br>并在 test yml 补齐 flyway 段（`baseline-version: 2` / `clean-disabled: true` / `baseline-on-migrate: true`）作为双保险。<br>⚠️ **方案 C 已被否决（隐藏冲突）**：`FlywayAutoBaseliner` 是 `@PostConstruct`，在 Flyway 之前执行。若走「dump 排除 history 表 + 配 `baseline-on-migrate=true`」，它会检测到 legacy 表存在 + history 表不存在 → 手插 `version='0'` 行 → Flyway 认为当前版本 0 → 仍会 apply V1 → mojibake 失败。**若坚持方案 C，必须同时配 `flyway.boot-baseline: false`**。方案 A 天然绕开该冲突 |
-| 6 | **契约漂移：钱包主表租户隔离是假的** | **已登记，非阻塞第 1 期** | `PosControllerTenantIsolationTest.java:337`（`createWallet`）注释称 `We set tenant_id = 1 in ddl default`，但实际 DDL `crm_wallet.tenant_id bigint DEFAULT NULL`（**无 DEFAULT 1**）；且 `Wallet.tenantId` 无 `@TableField(fill=...)`，`MybatisPlusConfig` **只**注册 `PaginationInnerInterceptor`、**未**注册 `TenantLineInnerInterceptor`（R2.0-A 决策刻意不启用全局注入）→ 钱包主表插入时 `tenant_id` 为 NULL。运行期印证：`crm_wallet` 54 行中 **6 行 `tenant_id IS NULL`** —— 与 **I193 同型（缺 `tenant_id` 写入），非同一 issue**（I193 指向 `pos_employee.tenant_id`）；`crm_wallet_transaction` 58 行 `tenant_id IS NULL` = 0、`fk_wallet_txn_tenant` 越界 = 0（流水侧由 `PosController` 显式传 `TenantContextHolder.get().getTenantId()`，真实隔离成立）。→ **不阻塞第 1 期**（试点类断言全打在 `crm_wallet_transaction`，走裸 JDBC 显式传值）；但"钱包主表租户隔离"这条链路需在 I197 §2.5 E 类单独登记根因 |
+| 1 | **最小种子数据清单** | **✅ 已完成** | 试点类 `PosControllerTenantIsolationTest` **无需预置种子**（`sys_tenant` / `sys_user` 由测试 `@BeforeAll` 自插）：它在 `@BeforeAll` 里 `INSERT IGNORE` 了 `sys_tenant`(id=900001/900002) 与 `sys_user`(id=900001/900002)，`crm_member` / `crm_wallet` / `pos_order` / `pos_order_item` / `pos_payment` / `crm_wallet_transaction` 全部由测试方法自建。唯一引用外部值 `crm_member.store_id = 1`，但 `crm_member.store_id` 无 FK 指向 `pos_store` → 空库不报错。**第 1 期实测通过**（§8.2） |
+| 2 | **试点类选哪个** | **✅ 已完成** | 由 `BookingRoomConflictTest` / `BookingCreateConflictTest` 改为 **`PosControllerTenantIsolationTest`**。理由：前两者在 **I197 §2.5 E 类**中本身就是**已知失败用例**（房间/员工冲突判定与预期不符），用它们当试点会把"测试库隔离问题"与"契约漂移问题"混在一起。**实测 `Tests run: 7, Failures: 0, Errors: 0` / BUILD SUCCESS**（§8.2）。⚠️ **证明范围有限**：它自建全部夹具 → 只证明「空库结构可用 + 测试能连上测试库」，**不证明种子数据够**；其余 33 个依赖预置数据的写库类，其种子缺口在第 2 期开工前**仍未评估** |
+| 3 | **测试固定账号**（`admin/123456` / tenant 1 / store 1） | **✅ 已完成** | 试点类不登录、不依赖 `admin` / tenant 1 / store 1 —— **实测已确认**。第 2 期迁移其余 33 个写库类时才需覆盖该账号族 |
+| 4 | **`FlywayAutoBaseliner` 是否会污染测试库** | **✅ 已完成** | `flyway.boot-baseline` 默认 **true**（唯一实现点 `backend/src/main/java/com/meiyetec/config/FlywayAutoBaseliner.java:43` = `@Value("${flyway.boot-baseline:true}")`；全仓 `backend/src` 的 yml/properties **无任何**该键设置 → 生效值 true）。其行为：若 `flyway_schema_history` **不存在**且探测到 6 张 legacy 表之一存在 → 手写一行 `version='0', type='BASELINE'`；若 history 表**已存在** → 打印 `[FLYWAY] flyway_schema_history already exists → skip auto-baseline` 并 return。**第 1 期实测**：测试库 history 表存在 → 该探针直接 skip，未产生副作用 |
+| 5 | **测试库 Flyway 处置** | **✅ 已完成（方案 A 实测生效）** | `backend/src/test/resources/application.yml`（22 行）**无 `flyway:` 段** → 走默认值 `baseline-on-migrate=false` / `baseline-version=1` / `locations=classpath:db/migration` / `clean-disabled=false`；而 `db/migration/` 仅 `V1__init_baseline.sql`（53,645 B，UTF-8 BOM + **GBK mojibake**，75 行单引号未闭合）→ apply 必然 SQL syntax error。且 `db/migration/` 只有 **36** 张表，而 `meiyetec_test` 实有 **460 张 BASE TABLE**，其余来自 `db/sql/` 178 个脚本（不在 Flyway locations 内）→ **Flyway 无从建表**。<br>**方案 A（已落地并验证）**：dump 含 history 空表结构 + 从业务库导出 `installed_rank=1` 那一行（`version='2'` / `type='BASELINE'` / `description='pre-flyway schema (...)'`）导入 → `FlywayAutoBaseliner` 见到 history 表存在直接 skip，Flyway 见到 version=2 跳过 V1 → 启动正常。**实测**：测试库 `flyway_schema_history` 1 行（version=2 BASELINE），应用启动正常，**V1 未被 apply**。<br>⚠️ **方案 C 已被否决（隐藏冲突）**：`FlywayAutoBaseliner` 是 `@PostConstruct`，在 Flyway 之前执行。若走「dump 排除 history 表 + 配 `baseline-on-migrate=true`」，它会检测到 legacy 表存在 + history 表不存在 → 手插 `version='0'` 行 → Flyway 认为当前版本 0 → 仍会 apply V1 → mojibake 失败。**若坚持方案 C，必须同时配 `flyway.boot-baseline: false`**。方案 A 天然绕开该冲突 |
+| 6 | **契约漂移：钱包主表租户隔离是假的** | **📌 已登记，非阻塞第 1 期** | `PosControllerTenantIsolationTest.java:337`（`createWallet`）注释称 `We set tenant_id = 1 in ddl default`，但实际 DDL `crm_wallet.tenant_id bigint DEFAULT NULL`（**无 DEFAULT 1**）；且 `Wallet.tenantId` 无 `@TableField(fill=...)`，`MybatisPlusConfig` **只**注册 `PaginationInnerInterceptor`、**未**注册 `TenantLineInnerInterceptor`（R2.0-A 决策刻意不启用全局注入）→ 钱包主表插入时 `tenant_id` 为 NULL。运行期印证：`crm_wallet` 54 行中 **6 行 `tenant_id IS NULL`** —— 与 **I193 同型（缺 `tenant_id` 写入），非同一 issue**（I193 指向 `pos_employee.tenant_id`）；`crm_wallet_transaction` 58 行 `tenant_id IS NULL` = 0、`fk_wallet_txn_tenant` 越界 = 0（流水侧由 `PosController` 显式传 `TenantContextHolder.get().getTenantId()`，真实隔离成立）。→ **不阻塞第 1 期**（试点类断言全打在 `crm_wallet_transaction`，走裸 JDBC 显式传值）；但"钱包主表租户隔离"这条链路需在 I197 §2.5 E 类单独登记根因 |
 
-**第 1 期开工前置条件**：第 5 项已拍板（方案 A）；第 4 / 6 项已确认并可登记；第 1 / 2 / 3 项已解除。第 2 / 3 项的解除**仅对试点类成立**，其余 33 个写库类的种子缺口未评估。
+> **第 1 期结论（2026-12-01）**：上述 6 项全部有结论。第 1 期采用**临时形态**（docker run 手工起容器 + 环境变量覆盖），零仓库文件改动。持久化形态（docker-compose.yml 新增 mysql-test service + test yml 改数据源）留待第 2 期前单独报批。
 
 ---
 
@@ -209,3 +209,64 @@ I213 §3 方案 A 写「加 `@Disabled` 或 `@Tag("destructive")`，并从默认
 - §5.1 第 1 / 3 / 4 / 5 / 6 项为本轮新增确认（2026-11-30）：第 1 / 2 / 4 / 6 项为**静态分析 + 运行期 SQL 查询**结论（`information_schema` 对象统计、`crm_wallet` / `crm_wallet_transaction` 外键与 `tenant_id` 分布、`FlywayAutoBaseliner.java:43` 源码、`backend/src/test/resources/application.yml` 全文），第 5 项为**方案拍板**（方案 A）；**未修改任何业务代码、未建测试库、未执行 DDL、未写库**。
 - 未触达 `/dashboard`、`/mh/visual`、`/mh/consent`。
 - `audit/issues/issue-register.md` **本轮不写入**（单独批次）。
+
+---
+
+## 8. 第 1 期执行记录（2026-12-01）
+
+> **性质**：验证性执行。零仓库文件改动、零业务代码改动、零 DDL 对业务库。测试库为独立容器 + 独立 volume。
+
+### 8.1 环境资产
+
+| 项 | 值 |
+|---|---|
+| 容器名 | `meiyetec-mysql-test`（image `mysql:8.0`） |
+| 端口 | 3309:3306（3307 被业务库占用，3308 被本机 MySQL 占用） |
+| volume | `qiaopm_mysql_test-data`（独立，与业务库 volume 无关） |
+| 账号 | root / root123456（管理）、mt / mt123456（应用） |
+| 库 | `meiyetec_test`：460 张 BASE TABLE + `flyway_schema_history` 1 行（version=2 BASELINE） |
+| 启动 | `docker start meiyetec-mysql-test`（重启约 52 秒就绪） |
+| 停止 | `docker stop meiyetec-mysql-test`（**不要 `rm -f`**，volume 保留可复用） |
+
+### 8.2 验收结果
+
+| 项 | 期望 | 实测 | 判定 |
+|---|---|---|---|
+| 测试库表数 | 460 | 460 | ✅ |
+| `flyway_schema_history` | 1 行（version=2） | 1 行 | ✅ |
+| 试点类 `PosControllerTenantIsolationTest` | 7/0/0/0 | 7/0/0/0，BUILD SUCCESS | ✅ |
+| 试点类实际连接的库 | 3309/meiyetec_test | 日志确认 `Database: jdbc:mysql://localhost:3309/meiyetec_test` | ✅ |
+| 业务库 `crm_wallet_transaction` / `crm_wallet` / `pos_order` / `sys_tenant` / `sys_user` | 58 / 54 / 1868 / 7 / 5 | 完全一致 | ✅ |
+
+### 8.3 踩坑记录（第 2 期复用，避免重蹈）
+
+| # | 现象 | 根因 | 正确做法 |
+|---|---|---|---|
+| 1 | 容器 `-p 3308` 起不来 | 3308 被本机 MySQL（`D:\mysql-8.0.46-winx64`）占用 | 起容器前先 `Get-NetTCPConnection -LocalPort <port>` |
+| 2 | 容器启动报 `data files are corrupt` | 上一轮 `docker rm -f` 强杀了正在初始化的 MySQL，volume 留下半初始化文件 | **初始化中途失败必须同时 `docker volume rm`**；成功跑通后用 `docker stop`，不要 `rm -f` |
+| 3 | `mt` 账号 `Access denied` 或库不存在 | 用 `mt` 执行 `DROP DATABASE; CREATE DATABASE`：DROP 成功、CREATE 因库级权限不足失败，库消失 | 库级账号**不要 DROP DATABASE**；需要重建时用 root |
+| 4 | `mysql -p root123456` 卡在 `Enter password` | `-p` 后带空格 = 交互提示，密码串被当成库名 | 正确写法 **`-proot123456`（无空格）** |
+| 5 | 就绪检测永远 `NOT READY` | `mysqladmin ping` 在 `Access denied` 时退出码仍是 0；用 `mt` 判断则要等账号创建完（晚于 mysqld 就绪） | 用 **`mysql -uroot -proot123456 -e "SELECT 1"`** 判断就绪 |
+| 6 | `docker exec -i ... < file` 导入，表数 0、无报错 | PowerShell + `cmd /c` 组合下 stdin 重定向静默失效 | 改用 **`docker cp` 文件进容器 + `docker exec sh -c 'mysql ... < /tmp/x.sql'`** |
+| 7 | 导入中途停止，表数 20/41/48/65/74/362 不等，`ERROR` 计数 0 | 同步 `docker exec` 连接断开即终止客户端，无错误写入 | 用 **`docker exec -d`（detached）后台执行** + 轮询表数直到 `IMPORT_DONE` |
+| 8 | 容器运行 22 小时后 `Exited (255)` | Docker Desktop 关闭 / 电脑休眠导致容器被终止（非崩溃、非 OOM） | 数据在 volume 里，`docker start` 即可恢复；**不要重建** |
+| 9 | `docker run` 用反引号续行，部分 `-e` 丢失 | Windows PowerShell 粘贴反引号续行容易带入不可见字符 | **单行 `docker run`** |
+| 10 | `echo $(grep ...)` 在 PowerShell 报 `grep 不是命令` | `$(...)` 被 PowerShell 本地执行，未传给容器 | 整段用**单引号**包裹：`sh -c 'grep ...'` |
+| 11 | 导入后表数只有 458 | `mysqldump --no-data` 首导时点 `brand` / `pay_dcep_channel` 未包含在 dump 内（首次 dump 后才发现缺这两张） | 从**业务库容器 `meiyetec-mysql`**（注意不是测试容器）用 `mysqldump --no-data --set-gtid-purged=OFF meiyetec brand pay_dcep_channel` 单独导出这两张**空表结构** → `docker cp` 进测试容器 → `sh -c 'mysql -uroot -proot123456 meiyetec_test < /tmp/missing.sql'`（dump 不带 `--databases`，故无 `USE`，目标库靠命令行参数指定）。补后 460。**导入后必须核对表数** |
+| 12 | 命令行粘贴 `<缺的表名>` 占位符报 `此时不应有 >`（`The '>' operator is not expected`） | `<` / `>` 在 PowerShell / cmd 命令行里是**保留的重定向符号**，占位符尖括号不能直接粘贴；且 `docker exec ... < file` 类 stdin 重定向在 PowerShell 下本就不可靠（见 #6） | 占位符**不要用尖括号**，直接列真实表名；需要重定向到文件时，把整段放进 `cmd /c "..."` 引号内由 cmd 解析 `>`（本次 `cmd /c "... > D:\...\missing.sql"` 即正例） |
+
+### 8.4 下次恢复方式
+
+```powershell
+docker start meiyetec-mysql-test
+$ok=$false; for ($i=1; $i -le 60; $i++) { Start-Sleep 2; docker exec meiyetec-mysql-test mysql -uroot -proot123456 -e "SELECT 1;" 2>$null | Out-Null; if ($LASTEXITCODE -eq 0) { $ok=$true; "READY after $($i*2)s"; break } }
+cd D:\QiaoPM\backend
+$env:JAVA_HOME="C:\jdk-17.0.13+11"
+$env:SPRING_DATASOURCE_URL="jdbc:mysql://localhost:3309/meiyetec_test?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true"
+$env:SPRING_DATASOURCE_USERNAME="mt"
+$env:SPRING_DATASOURCE_PASSWORD="mt123456"
+mvn test '-Dtest=PosControllerTenantIsolationTest'
+# 跑完清理
+Remove-Item Env:\SPRING_DATASOURCE_URL, Env:\SPRING_DATASOURCE_USERNAME, Env:\SPRING_DATASOURCE_PASSWORD
+docker stop meiyetec-mysql-test
+```
