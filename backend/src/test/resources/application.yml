@@ -1,9 +1,21 @@
 spring:
   datasource:
-    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3307/meiyetec?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true}
-    username: ${SPRING_DATASOURCE_USERNAME:root}
-    password: ${SPRING_DATASOURCE_PASSWORD:root123456}
+    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3309/meiyetec_test?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_bin&serverTimezone=Asia/Shanghai&createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true}
+    username: ${SPRING_DATASOURCE_USERNAME:mt}
+    password: ${SPRING_DATASOURCE_PASSWORD:mt123456}
     driver-class-name: com.mysql.cj.jdbc.Driver
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    encoding: UTF-8
+    baseline-on-migrate: true
+    baseline-version: 2
+    baseline-description: "pre-flyway schema (legacy init_*/migrate_* scripts, manually applied; V1 file is mojibake GBK, must skip via baseline-version>V1.version)"
+    validate-on-migrate: true
+    table: flyway_schema_history
+    clean-disabled: true
+    placeholder-replacement: false
 
   data:
     redis:

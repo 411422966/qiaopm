@@ -60,6 +60,43 @@ services:
       - meiyetec-net
 
   # ---------------------------------------------------------------------------
+  # MySQL 8.0 —— 测试库（隔离）
+  # 独立容器 + 独立数据卷 + 独立端口 3309，与业务库完全隔离。
+  # profiles: ["test"] → 默认 `docker compose up -d` 不启动，需显式：
+  #   docker compose --profile test up -d mysql-test
+  # 结构由 db/test-init/ 在容器首次初始化时灌入（initdb.d 只在空数据卷时执行）。
+  # ---------------------------------------------------------------------------
+  mysql-test:
+    image: mysql:8.0
+    container_name: meiyetec-mysql-test
+    profiles: ["test"]
+    ports:
+      - "3309:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: root123456
+      MYSQL_DATABASE: meiyetec_test
+      MYSQL_USER: mt
+      MYSQL_PASSWORD: mt123456
+      TZ: Asia/Shanghai
+    volumes:
+      - mysql-test-data:/var/lib/mysql
+      - ./backend/src/main/resources/db/test-init:/docker-entrypoint-initdb.d:ro
+    command:
+      - --default-authentication-plugin=mysql_native_password
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --max_connections=500
+      - --default-time-zone=+08:00
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot123456"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - meiyetec-net
+
+  # ---------------------------------------------------------------------------
   # Redis 7
   # ---------------------------------------------------------------------------
   redis:
@@ -188,3 +225,6 @@ volumes:
   redis-data:
     external: true
     name: qiaopm_redis-data
+  mysql-test-data:
+    external: true
+    name: qiaopm_mysql_test-data
