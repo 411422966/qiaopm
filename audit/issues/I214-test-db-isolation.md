@@ -237,6 +237,7 @@ I213 §3 方案 A 写「加 `@Disabled` 或 `@Tag("destructive")`，并从默认
 | 试点类 `PosControllerTenantIsolationTest` | 7/0/0/0 | 7/0/0/0，BUILD SUCCESS | ✅ |
 | 试点类实际连接的库 | 3309/meiyetec_test | 日志确认 `Database: jdbc:mysql://localhost:3309/meiyetec_test` | ✅ |
 | 业务库 `crm_wallet_transaction` / `crm_wallet` / `pos_order` / `sys_tenant` / `sys_user` | 58 / 54 / 1868 / 7 / 5 | 完全一致 | ✅ |
+| 持久化形态 initdb（从空 volume 起） | 从零灌出 460 表 | `READY after 1860s - 460 tables` | ✅ |
 
 ### 8.3 踩坑记录（第 2 期复用，避免重蹈）
 
@@ -254,6 +255,9 @@ I213 §3 方案 A 写「加 `@Disabled` 或 `@Tag("destructive")`，并从默认
 | 10 | `echo $(grep ...)` 在 PowerShell 报 `grep 不是命令` | `$(...)` 被 PowerShell 本地执行，未传给容器 | 整段用**单引号**包裹：`sh -c 'grep ...'` |
 | 11 | 导入后表数只有 458 | `mysqldump --no-data` 首导时点 `brand` / `pay_dcep_channel` 未包含在 dump 内（首次 dump 后才发现缺这两张） | 从**业务库容器 `meiyetec-mysql`**（注意不是测试容器）用 `mysqldump --no-data --set-gtid-purged=OFF meiyetec brand pay_dcep_channel` 单独导出这两张**空表结构** → `docker cp` 进测试容器 → `sh -c 'mysql -uroot -proot123456 meiyetec_test < /tmp/missing.sql'`（dump 不带 `--databases`，故无 `USE`，目标库靠命令行参数指定）。补后 460。**导入后必须核对表数** |
 | 12 | 命令行粘贴 `<缺的表名>` 占位符报 `此时不应有 >`（`The '>' operator is not expected`） | `<` / `>` 在 PowerShell / cmd 命令行里是**保留的重定向符号**，占位符尖括号不能直接粘贴；且 `docker exec ... < file` 类 stdin 重定向在 PowerShell 下本就不可靠（见 #6） | 占位符**不要用尖括号**，直接列真实表名；需要重定向到文件时，把整段放进 `cmd /c "..."` 引号内由 cmd 解析 `>`（本次 `cmd /c "... > D:\...\missing.sql"` 即正例） |
+| 13 | `docker compose up` 后数表报 `Can't connect ... through socket` | MySQL 8.0 首次初始化 volume 要 5–6 分钟，之后才跑 initdb；固定 `Start-Sleep 120` 不够 | 轮询数表到 460（`docker exec ... SELECT COUNT(*)`），别用固定 sleep。首次 initdb 全程约 31 分钟（6 分钟初始化 + 25 分钟灌 schema），一次性成本；volume 保留后 `docker start` 秒起 |
+| 14 | initdb 报 `ERROR: ASCII '\0' appeared in the statement` | PowerShell 的 `>` 重定向默认写 UTF-16LE，dump 文件每字符带 `\0`，MySQL 读到即崩 | 用 **`cmd /c "docker exec ... mysqldump ... > file"`** 生成 dump，绕开 PowerShell 编码 |
+| 15 | 生成的 dump 只有 598 字节、`CREATE TABLE` 0 行 | 命令里库名写错（`meiyec` ≠ `meiyetec`），mysqldump 报 `Unknown database` 写进文件 | **生成后必须核对字节数**：460 表结构应 ~700KB；598 字节 = 空/错。顺手 `(Select-String ... "CREATE TABLE").Count` 应 = 460（含 flyway_schema_history，它本身就是 460 表之一）。 |
 
 ### 8.4 下次恢复方式
 
