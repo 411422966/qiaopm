@@ -49,41 +49,58 @@ class ConcurrencyIntegrationTest {
     @Order(1)
     @DisplayName("充值幂等：同一 key 两次 execute()，第二次返回缓存结果")
     void walletIdempotent() {
-        String idempKey = "T-B08-recharge-" + System.currentTimeMillis();
-        Long memberId = 1L;
-        BigDecimal amount = BigDecimal.valueOf(100);
+        // 自建独立测试会员，避免依赖固定 memberId=1 的存量数据
+        Member m = new Member();
+        String ts = String.valueOf(System.currentTimeMillis());
+        m.setPhone("TP" + ts.substring(ts.length() - 8));
+        m.setMemberNo("TN" + ts.substring(ts.length() - 8));
+        m.setName("并发测试会员");
+        m.setTenantId(1L);
+        m.setStoreId(1L);
+        m.setBalance(BigDecimal.valueOf(1000));
+        m.setPoints(0);
+        m.setVersion(0);
+        memberMapper.insert(m);
+        Long memberId = m.getId();
 
-        // 读初始余额
-        Member mBefore = memberMapper.selectById(memberId);
-        BigDecimal balanceBefore = mBefore.getBalance() != null ? mBefore.getBalance() : BigDecimal.ZERO;
+        try {
+            String idempKey = "T-B08-recharge-" + System.currentTimeMillis();
+            BigDecimal amount = BigDecimal.valueOf(100);
 
-        // 第一次执行
-        String jsonPayload = "{\"memberId\":" + memberId + ",\"amount\":" + amount + "}";
-        IdempotencyService.IdempotencyResult<BigDecimal> r1 = idem.<BigDecimal>execute(
-                "wallet.recharge", idempKey, jsonPayload,
-                () -> {
-                    int rows = memberMapper.casBalance(memberId, amount);
-                    if (rows == 0) throw new BusinessException(BizCode.CONCURRENCY_CONFLICT);
-                    BigDecimal newBalance = memberMapper.selectById(memberId).getBalance();
-                    return com.meiyetec.util.Result.success("充值成功", newBalance);
-                });
+            // 读初始余额
+            Member mBefore = memberMapper.selectById(memberId);
+            BigDecimal balanceBefore = mBefore.getBalance() != null ? mBefore.getBalance() : BigDecimal.ZERO;
 
-        assertTrue(r1.firstTime, "第一次应为 NEW（首次执行）");
+            // 第一次执行
+            String jsonPayload = "{\"memberId\":" + memberId + ",\"amount\":" + amount + "}";
+            IdempotencyService.IdempotencyResult<BigDecimal> r1 = idem.<BigDecimal>execute(
+                    "wallet.recharge", idempKey, jsonPayload,
+                    () -> {
+                        int rows = memberMapper.casBalance(memberId, amount);
+                        if (rows == 0) throw new BusinessException(BizCode.CONCURRENCY_CONFLICT);
+                        BigDecimal newBalance = memberMapper.selectById(memberId).getBalance();
+                        return com.meiyetec.util.Result.success("充值成功", newBalance);
+                    });
 
-        // 第二次执行（同一 key）
-        IdempotencyService.IdempotencyResult<BigDecimal> r2 = idem.<BigDecimal>execute(
-                "wallet.recharge", idempKey, jsonPayload,
-                () -> {
-                    fail("回调不应被执行——幂等命中");
-                    return com.meiyetec.util.Result.success("充值成功", BigDecimal.ZERO);
-                });
+            assertTrue(r1.firstTime, "第一次应为 NEW（首次执行）");
 
-        assertFalse(r2.firstTime, "第二次应为 REPLAY（幂等命中）");
+            // 第二次执行（同一 key）
+            IdempotencyService.IdempotencyResult<BigDecimal> r2 = idem.<BigDecimal>execute(
+                    "wallet.recharge", idempKey, jsonPayload,
+                    () -> {
+                        fail("回调不应被执行——幂等命中");
+                        return com.meiyetec.util.Result.success("充值成功", BigDecimal.ZERO);
+                    });
 
-        // 余额只增加一次
-        Member mAfter = memberMapper.selectById(memberId);
-        assertEquals(0, mAfter.getBalance().compareTo(balanceBefore.add(amount)),
-                "余额应只增加一次");
+            assertFalse(r2.firstTime, "第二次应为 REPLAY（幂等命中）");
+
+            // 余额只增加一次
+            Member mAfter = memberMapper.selectById(memberId);
+            assertEquals(0, mAfter.getBalance().compareTo(balanceBefore.add(amount)),
+                    "余额应只增加一次");
+        } finally {
+            memberMapper.deleteById(memberId);
+        }
     }
 
     // ========== T-B08-2：积分并发扣减 ==========

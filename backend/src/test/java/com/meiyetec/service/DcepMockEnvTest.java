@@ -83,8 +83,8 @@ class DcepMockEnvTest {
             "SELECT COUNT(*) FROM pos_order WHERE deleted = 0 AND tenant_id = 1", Integer.class);
         if (cnt == null || cnt == 0) {
             // 创建一个测试订单
-            jdbc.update("INSERT INTO pos_order (tenant_id, store_id, order_no, type, total_amount, final_amount, status, create_time, update_time, deleted) " +
-                    "VALUES (1, 1, 'TEST-DCEP-ENV-" + UUID.randomUUID().toString().substring(0, 8) + "', 1, 100.00, 100.00, 1, NOW(), NOW(), 0)");
+            jdbc.update("INSERT INTO pos_order (tenant_id, store_id, order_no, type, total_amount, final_amount, cashier_id, status, create_time, update_time, deleted) " +
+                    "VALUES (1, 1, 'TEST-DCEP-ENV-" + UUID.randomUUID().toString().substring(0, 8) + "', 1, 100.00, 100.00, 1, 1, NOW(), NOW(), 0)");
         }
         testBizOrderId = jdbc.queryForObject(
             "SELECT id FROM pos_order WHERE deleted = 0 AND tenant_id = 1 ORDER BY id ASC LIMIT 1", Long.class);
