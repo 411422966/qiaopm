@@ -141,7 +141,7 @@ class DcepChannelEnvModeTest {
     void chk_constraint_exists() {
         List<Map<String, Object>> rows = jdbc.queryForList(
             "SELECT CONSTRAINT_NAME, CHECK_CLAUSE FROM information_schema.CHECK_CONSTRAINTS " +
-            "WHERE CONSTRAINT_NAME = 'ck_pay_dcep_channel_env_mode' AND CONSTRAINT_SCHEMA = 'meiyetec'");
+            "WHERE CONSTRAINT_NAME = 'ck_pay_dcep_channel_env_mode' AND CONSTRAINT_SCHEMA = DATABASE()");
         assertEquals(1, rows.size(),
                 "P0-T12 约束 ck_pay_dcep_channel_env_mode 应在 information_schema 中");
         String clause = (String) rows.get(0).get("CHECK_CLAUSE");
