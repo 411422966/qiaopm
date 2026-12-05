@@ -52,6 +52,8 @@ class ReportQueryTest {
         TenantContext ctx = new TenantContext();
         ctx.setTenantId(TEST_TENANT_A);
         ctx.setUserId(1L);
+        ctx.setPermissions(java.util.Set.of("*"));
+        ctx.setDataScope("ALL");
         TenantContextHolder.set(ctx);
 
         // 先清掉测试月份的残留
@@ -261,9 +263,12 @@ class ReportQueryTest {
     @DisplayName("UT-4-7: dashboard — tenantId 为 null 时返回 UNAUTHORIZED")
     void dashboardNoTenant() {
         TenantContextHolder.clear();  // 清空租户
-        Result<Map<String, Object>> result = reportService.dashboard(
-                null, "2099-08-01", "2099-08-31");
-        assertEquals(BizCode.UNAUTHORIZED.code, result.getCode());
+        // 未登录时 PermissionAspect 在方法体之前直接抛 401，而非返回 Result
+        com.meiyetec.exception.BusinessException ex = assertThrows(
+                com.meiyetec.exception.BusinessException.class,
+                () -> reportService.dashboard(null, "2099-08-01", "2099-08-31"));
+        assertEquals(BizCode.UNAUTHORIZED.code, ex.getCode(),
+                "未登录应抛 401，实际=" + ex.getCode() + " msg=" + ex.getMessage());
     }
 
     // ================================================================
