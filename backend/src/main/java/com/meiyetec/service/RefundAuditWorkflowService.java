@@ -498,7 +498,10 @@ public class RefundAuditWorkflowService {
             long hoursSinceApply = r.getApplyTime() == null ? 0
                     : java.time.Duration.between(r.getApplyTime(), LocalDateTime.now()).toHours();
             m.put("hoursSinceApply", hoursSinceApply);
-            m.put("slaExceeded", hoursSinceApply > DEFAULT_AUDIT_SLA_HOURS);
+            // 判定与 SQL 排序同源：apply_time < NOW() - 24h（用同一时间基准，避免 Duration.toHours() 向下取整导致边界相反）
+            boolean slaExceeded = r.getApplyTime() != null
+                    && r.getApplyTime().isBefore(LocalDateTime.now().minusHours(DEFAULT_AUDIT_SLA_HOURS));
+            m.put("slaExceeded", slaExceeded);
             result.add(m);
         }
         return Result.success(result);
@@ -550,12 +553,12 @@ public class RefundAuditWorkflowService {
                 "  SUM(CASE WHEN DATE(create_time)=CURDATE() THEN 1 ELSE 0 END) AS todayApply, " +
                 "  SUM(CASE WHEN DATE(audit_time)=CURDATE() AND status='APPROVED' THEN 1 ELSE 0 END) AS todayApprove, " +
                 "  SUM(CASE WHEN DATE(audit_time)=CURDATE() AND status='REJECTED' THEN 1 ELSE 0 END) AS todayReject " +
-                "FROM pos_refund WHERE tenant_id=? AND deleted=0", tid);
+                "FROM pos_refund WHERE tenant_id=?", tid);
         data.putAll(today);
 
         Map<String, Object> slaMap = jdbcCount(
                 "SELECT COUNT(*) AS cnt FROM pos_refund " +
-                "WHERE tenant_id=? AND deleted=0 AND audit_status IN ('PENDING_STORE','PENDING_HQ','PENDING_FINANCE') " +
+                "WHERE tenant_id=? AND audit_status IN ('PENDING_STORE','PENDING_HQ','PENDING_FINANCE') " +
                 "AND apply_time < DATE_SUB(NOW(), INTERVAL ? HOUR)",
                 tid, DEFAULT_AUDIT_SLA_HOURS);
         Object slaOverdue = slaMap == null ? null : slaMap.get("cnt");
