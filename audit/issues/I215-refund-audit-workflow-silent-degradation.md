@@ -1,14 +1,14 @@
 # I215 — RefundAuditWorkflowService 六处生产缺陷
 
 > **状态**：**Partial（A/B 已修复 2026-12-05 commit `9e65037`；C/D/E/F 待处理）**
-> **严重度**：**P1**
+> **严重度**：**P1**（A/C/D 三项；B/E/F 为 P2/P3）
 > **发现日期**：2026-12-05（I214 第 2 期迁移时暴露）
 > **绑定基线**：HEAD `b1204ff`
 > **来源**：I214 §9.4 第 1 / 4 / 5 项
 
 ## 缺陷 A：stats() 引用不存在的 pos_refund.deleted 列（P1）✅ 已修复（`9e65037`）
 
-**现象**：退款审核看板「今日申请/今日通过/今日驳回/SLA超时」4 个指标恒为 0，不抛异常。
+**现象**：退款审核看板的「SLA超时」指标恒为 0（SQL 报错被 jdbcCount 吞掉）。注：「今日通过/今日驳回」恒 0 的根因见缺陷 D（audit_time 全 NULL），与本缺陷无关。
 
 **根因**：RefundAuditWorkflowService.java:552-560 的 SQL 带 `AND deleted=0`，但 pos_refund 表无 deleted 列（业务库/测试库均无，PosRefund 实体也无该字段）。jdbcCount 的 try/catch（:597-602）把 BadSqlGrammarException 吞掉返回 emptyMap，方法正常返回但指标缺失。
 
