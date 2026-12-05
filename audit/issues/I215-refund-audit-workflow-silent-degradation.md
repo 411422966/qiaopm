@@ -1,6 +1,6 @@
-# I215 — RefundAuditWorkflowService 四处生产缺陷
+# I215 — RefundAuditWorkflowService 六处生产缺陷
 
-> **状态**：**Partial（A1+A2 已修复 2026-12-05 commit `9e65037`；A3 待业务定夺；缺陷 D 已登记未修）**
+> **状态**：**Partial（A/B 已修复 2026-12-05 commit `9e65037`；C/D/E/F 待处理）**
 > **严重度**：**P1**
 > **发现日期**：2026-12-05（I214 第 2 期迁移时暴露）
 > **绑定基线**：HEAD `b1204ff`
@@ -41,19 +41,43 @@
 
 **影响**：生产 pos_refund 310 行 audit_status 全部 NULL，审核链从未被真实数据驱动。
 
+**实测前提（2026-12-06 调查）**：生产 310 笔退款金额全部在 200~500 元之间（MIN=200，MAX=500），恰好全部落在表规则 L1（0~5000，auto_approve=1）的免审区 → `audit_status` 全 NULL 是**规则的正确结果**，不是「审核链坏了」。夹缝（500~5000 元）**存在但当前未触发**。
+
 **修复建议**：需业务侧定夺（表为准 / 常量为准 / 分离关注点）。不修也要加类头注释说明双轨制意图。
 
-## 缺陷 D：stats() 的 summary 使用不存在的 status 值（P2）⬜ 未修
+## 缺陷 D：stats() 的 todayApprove / todayReject 恒为 0（P1）⬜ 待产品定口径
 
-**现象**：stats() 返回的 `successCount` / `processingCount` 恒为 0。
+**现象**：stats() 返回的 `todayApprove` / `todayReject` 永远为 0，与日期无关。
 
-**根因**：RefundAuditWorkflowService.java:539-546 的 summary 查询用 `status='SUCCESS'` / `status='PROCESSING'`，但 `pos_refund.status` 实际取值域来自 `RefundStatus` 枚举（DRAFT / AUDIT / APPROVED / REJECTED / CANCELLED 等），没有 `SUCCESS` 和 `PROCESSING`。
+**根因**：RefundAuditWorkflowService.java:554-555 的 SQL 用 `DATE(audit_time)=CURDATE()` 过滤，但 `pos_refund.audit_time` **310 行全为 NULL**（`audit_time` 只在 auditByStore/auditByHq/auditByFinance 里写入，而这 310 笔全部免审、从没走过审核动作）。`DATE(NULL)` → NULL → `CASE WHEN NULL` 不成立 → 恒 0。
 
-**叠加矛盾**：同一方法里 `todayApprove` 用 `status='APPROVED'`（正确），但 `summary.successCount` 用 `status='SUCCESS'`（错误）—— 两处口径互相矛盾。
+**叠加矛盾**：`todayApprove` 用 `status='APPROVED'`（该列有 50 行 APPROVED），但这 50 行的 `audit_time` 也是 NULL → 即使有 APPROVED 单也统计不到。
 
-**影响**：退款看板的「成功数 / 处理中数」两个数字永远是 0。
+**注**：`summary` 里的 `successCount`/`rejectedCount`/`cancelledCount`/`processingCount` 四个 status 值（SUCCESS/REJECTED/CANCELLED/PROCESSING）**全部是 RefundStatus 合法枚举值**，SQL 跑得通，`successCount` 返回真实值 260。**原缺陷 D 描述的「枚举没有 SUCCESS/PROCESSING」「successCount 恒为 0」已证伪。**
 
-**修复建议**：需先确认 `pos_refund.status` 的实际取值域（查 `RefundStatus` 枚举 + 业务库 `SELECT DISTINCT status FROM pos_refund`），再把 summary 的 `SUCCESS` / `PROCESSING` 改为正确值（大概率是 `APPROVED` / `AUDIT`）。
+**修复建议**：「今日通过」的语义需产品/业务确认：
+- 若指「退款审核通过」：改为统计 `audit_status='APPROVED' AND DATE(audit_time)=CURDATE()`
+- 若指「退款完成」：改为统计 `status='SUCCESS' AND DATE(update_time)=CURDATE()`
+
+## 缺陷 E：resolveInitialAuditStatus fallback 三档返回值全是 PENDING_STORE（P3）⬜ 未修
+
+**现象**：resolveInitialAuditStatus 在「租户无规则」的 fallback 分支里，三档金额（>5000 / >500 / >0）**全部返回 AUDIT_STATUS_PENDING_STORE**，但注释写「需 3 级 / 需 2 级 / 需 1 级」。
+
+**根因**：RefundAuditWorkflowService.java:105-117 的 fallback 逻辑，注释与返回值不符。行为上没坏（`resolveInitialAuditStatus` 只返回起始相位，后续级别由 `resolveAuditLevel()` 单独算），但注释严重误导。
+
+**实际影响**：低。生产 7 个租户都有规则，fallback 永不触发。
+
+**修复建议**：统一注释与返回值（改注释为「无论金额都从 PENDING_STORE 起审」），或按注释意图让返回值差异化（但需先确认 `resolveAuditLevel()` 的调用契约）。
+
+## 缺陷 F：THRESHOLD_HQ_MAX 在生产路径上完全未被使用（P2）⬜ 未修
+
+**现象**：「≤ 5000 元总部终审」这条规则，在代码里没有实现在任何生产路径上。
+
+**根因**：THRESHOLD_HQ_MAX（5000）常量只在 defaultRules() 里被引用（生产死代码）。auditByHq() 用的是 THRESHOLD_FINANCE_MIN（5000）判断是否需要财务，没用 THRESHOLD_HQ_MAX。也就是说「>500 进入总部 → ≤5000 总部终审 → >5000 转财务」这条链，中间「≤5000 总部终审」这一环**没有实现在代码里**。
+
+**实际影响**：需业务确认「≤5000 总部终审」是否仍是有效规则。若已废弃，删掉 THRESHOLD_HQ_MAX + 更新 defaultRules；若仍生效，auditByHq 需要补上这一环。
+
+**修复建议**：需业务先确认规则有效性。
 
 ## 待确认项：BookingCrossTenantStoreIsolationTest 引用 biz_employee 表不存在
 
@@ -67,6 +91,16 @@
 |---|---|---|---|
 | A（stats 静默降级） | P1 | ✅ 已修复 `9e65037` | 生产看板一直假，无报错 |
 | B（SLA 边界相反） | P2 | ✅ 已修复 `9e65037` | 影响范围小但难察觉 |
-| C（阈值双轨制） | P1 | ⬜ 待业务定夺 | 审核链从未生效，涉及资金流 |
-| D（summary status 口径） | P2 | ⬜ 未修 | 同型静默 bug，需先查 RefundStatus 枚举 |
+| C（阈值双轨制） | P1 | ⬜ 待业务定夺 | 夹缝存在但当前未触发 |
+| D（todayApprove/Reject 恒 0） | P1 | ⬜ 待产品定口径 | 看板两个核心指标一直是 0 |
+| E（fallback 注释误导） | P3 | ⬜ 未修 | 纯注释问题，生产不触发 |
+| F（THRESHOLD_HQ_MAX 未使用） | P2 | ⬜ 待业务确认 | 规则可能未实现在代码里 |
 | 待确认项（biz_employee） | P2 | ⬜ 待确认 | 确认后再定 |
+
+## 调查背景（2026-12-06）
+
+基于联合调查（RefundStatus 枚举、pos_refund status/audit_time 分布、pos_refund_audit_rule 表结构与数据、阈值常量使用点、defaultRules 调用点），修正了原 I215 中两处与实测矛盾的事实：
+1. 原缺陷 D「枚举没有 SUCCESS/PROCESSING」已证伪——两者都是合法枚举值，successCount 返回真实值 260
+2. 原缺陷 C「审核链从未生效」需补充前提——生产 310 笔金额全 ≤500，恰好全落在免审区
+
+另发现 v2 迁移（500/5000 改造）从未在业务库执行（flyway_schema_history 仅 1 行，db/sql/* 非 Flyway 管理）。
