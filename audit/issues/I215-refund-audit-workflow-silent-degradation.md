@@ -1,4 +1,4 @@
-# I215 — RefundAuditWorkflowService 三处生产缺陷
+# I215 — RefundAuditWorkflowService 四处生产缺陷
 
 > **状态**：**Partial（A1+A2 已修复 2026-12-05 commit `9e65037`；A3 待业务定夺；缺陷 D 已登记未修）**
 > **严重度**：**P1**
@@ -14,7 +14,7 @@
 
 **影响**：生产环境 pos_refund 310 行，看板数字一直是假的，且调用方无法感知。
 
-**修复建议**：删掉 :556、:560 两处 `AND deleted=0`；jdbcCount 的 catch 改为记录 WARN 日志。
+**修复建议**：删掉 `pos_refund` 查询里的两处 `AND deleted=0`（原建议行号 :556/:560 以修复前快照为准）；jdbcCount 的 catch 改为记录 WARN 日志。
 
 **实际修复**：2026-12-05 commit `9e65037` 删除 `:553`、`:557-559` 两处 `AND deleted=0`。`jdbcCount` 的 `log.warn` 已存在，无需另加。
 
