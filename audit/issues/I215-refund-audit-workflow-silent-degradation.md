@@ -1,6 +1,6 @@
-# I215 — RefundAuditWorkflowService 六处生产缺陷
+# I215 — RefundAuditWorkflowService 五处生产缺陷（原第 6 项待确认项已结案为纯测试 bug）
 
-> **状态**：**Partial（A/B 已修复 2026-12-05 commit `9e65037`；C/D/E/F 待处理）**
+> **状态**：**Partial（A/B/E 已修复；C/D/F 待业务/产品定夺；biz_employee 待确认项已结案）**
 > **严重度**：**P1**（A/C/D 三项；B/E/F 为 P2/P3）
 > **发现日期**：2026-12-05（I214 第 2 期迁移时暴露）
 > **绑定基线**：HEAD `b1204ff`
@@ -79,11 +79,23 @@
 
 **修复建议**：需业务先确认规则有效性。
 
-## 待确认项：BookingCrossTenantStoreIsolationTest 引用 biz_employee 表不存在
+## 待确认项：BookingCrossTenantStoreIsolationTest 引用 biz_employee 表不存在 ✅ 已结案（2026-12-06）
 
-**现象**：测试 INSERT INTO biz_employee，但该表业务库/测试库都不存在；biz_booking.employee_id 的 FK 实际指向 pos_employee。
+**结案结论**：**纯测试 bug，表名臆造**。
 
-**待确认**：生产代码是否也引用 biz_employee。只有测试引用 → 测试 bug 改表名；生产也引用 → 单独立 issue。
+**证据**：
+- 生产代码零引用（src/main/**、Mapper XML、db/sql 全部无 biz_employee）
+- biz_employee 表在业务库/测试库/git 全历史中从未存在过
+- biz_booking.employee_id 的 FK 明确指向 pos_employee.id
+
+**修复**：commit `12f17c6` + 后续补丁
+- `biz_employee` → `pos_employee`（5 处 SQL）
+- 删 `biz_employee_schedule` INSERT 里不存在的 `store_id` 列
+- 补 `pos_employee` INSERT 的 `deleted=0`
+- 补 TenantContext 权限上下文（Set.of("*") + dataScope ALL）
+- 解除 `@Disabled`
+
+**验证**：`Tests run: 6, Failures: 0, Errors: 0` 全绿。
 
 ## 修复优先级
 
@@ -93,9 +105,8 @@
 | B（SLA 边界相反） | P2 | ✅ 已修复 `9e65037` | 影响范围小但难察觉 |
 | C（阈值双轨制） | P1 | ⬜ 待业务定夺 | 夹缝存在但当前未触发 |
 | D（todayApprove/Reject 恒 0） | P1 | ⬜ 待产品定口径 | 看板两个核心指标一直是 0 |
-| E（fallback 注释误导） | P3 | ⬜ 未修 | 纯注释问题，生产不触发 |
+| E（fallback 注释误导） | P3 | ✅ 已修复 `12f17c6` | 纯注释问题，生产不触发 |
 | F（THRESHOLD_HQ_MAX 未使用） | P2 | ⬜ 待业务确认 | 规则可能未实现在代码里 |
-| 待确认项（biz_employee） | P2 | ⬜ 待确认 | 确认后再定 |
 
 ## 调查背景（2026-12-06）
 
