@@ -182,8 +182,10 @@ class BookingCrossTenantStoreIsolationTest {
         TenantContext ctx = new TenantContext();
         ctx.setTenantId(tenantId);
         ctx.setUserId(1L);
-        ctx.setDataScope("SELF");
-        ctx.setStoreIds(null); // SELF 范围，不含任何门店
+        // SUPER_ADMIN 通配：避免 @RequirePermission("booking:add"/"booking:available") 抛 PERMISSION_DENIED
+        ctx.setPermissions(java.util.Set.of("*"));
+        ctx.setDataScope("ALL");
+        ctx.setStoreIds(null); // 不预设门店集合
         TenantContextHolder.set(ctx);
     }
 
@@ -340,7 +342,8 @@ class BookingCrossTenantStoreIsolationTest {
         TenantContext ctx = new TenantContext();
         ctx.setTenantId(TENANT_A);
         ctx.setUserId(1L);
-        ctx.setDataScope("SELF");
+        ctx.setPermissions(java.util.Set.of("*"));
+        ctx.setDataScope("ALL");
         ctx.setStoreIds(java.util.Set.of(storeAId)); // TenantContext 有 storeId
         TenantContextHolder.set(ctx);
 
