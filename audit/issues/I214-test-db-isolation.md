@@ -69,7 +69,7 @@
 | 2 | `IotDeviceLinkServiceImplTest`、`SysLoginLogServiceImplTest`、`RefundAuditWorkflowServiceE2eTest`、`InventoryConsumptionBomMissingTest` |
 | 1 | `RefundAuditWorkflowServiceV2Test`、`P28ArchDddMicroEsTest` |
 
-**事务保护覆盖**：全仓 `@Transactional` **真实注解仅 1 处**（`RefundAuditWorkflowServiceE2eTest.java:39`）。其余 33 个写库类**全部无事务回滚保护**。
+**事务保护覆盖**：全仓 `@Transactional` **真实注解仅 1 处**（`RefundAuditWorkflowServiceE2eTest.java:39`）。其余 33 个写库类**全部无事务回滚保护**（**第 2 期已迁移 25 类，见 §9；23 绿 + 2 @Disabled**）。
 （另 2 处 `@Transactional` 字样出现在注释里，不是注解。）
 
 **清理模式**：绝大多数用 `DELETE ... WHERE id = ?` / `WHERE 编号 LIKE 'XXX-%'` 软清理——**能自净但会残留墓碑行与自增 ID 空洞**；全仓 `TRUNCATE` **0 命中**，无「无条件 `DELETE FROM x`」。
@@ -156,13 +156,13 @@
 
 ---
 
-## 5. 三期计划（未执行）
+## 5. 三期计划（第 1、2 期已完成，第 3 期未执行）
 
 | 期 | 内容 | 前置 | 风险 |
 |---|---|---|---|
 | **第 0 期** ✅ | Q5 修复（`6e70156`） | — | 已完成 |
-| **第 1 期** | 新建 `mysql-test`（3308 + 独立 volume）+ `mysqldump --no-data` 导结构 + **最小种子数据** + **选 1 个测试类试点跑通** | 需授权新增 compose service 与导库脚本 | **关键风险点**：试点类迁到空库后可能大面积失败，说明种子缺口大 → 第 2 期成本需重估 |
-| **第 2 期** | 34 个写库类逐个迁移到 `meiyetec_test` | 第 1 期跑通 + 种子缺口收敛 | 中高 |
+| **第 1 期** ✅ | 新建 `mysql-test`（3308 + 独立 volume）+ `mysqldump --no-data` 导结构 + **最小种子数据** + **选 1 个测试类试点跑通** | 需授权新增 compose service 与导库脚本 | **关键风险点**：试点类迁到空库后可能大面积失败，说明种子缺口大 → 第 2 期成本需重估（已完成 2026-12-01，见 §8） |
+| **第 2 期** ✅ | 25 个写库类迁移（已完成 2026-12-05，见 §9） | 第 1 期跑通 + 种子缺口收敛 | 中高 |
 | **第 3 期** | CI 守门：扫 `DELETE FROM x` 无 `WHERE`、扫测试 yml 指向业务库、扫 `@SpringBootTest` 未加 `@Transactional` 且含写库语句 | 第 2 期完成 | 低 |
 
 ### 5.1 第 1 期必须先回答的问题（状态更新：2026-12-01 —— 6 项全部有结论）
@@ -186,7 +186,7 @@
 
 | # | 项 | 说明 |
 |---|---|---|
-| 1 | 34 个写库类未迁移 | 待第 2 期 |
+| 1 | ~~34 个写库类未迁移~~ **已完成**（25 类：23 绿 + 2 @Disabled，见 §9） | — |
 | 2 | 无 CI 守门 | 待第 3 期 |
 | 3 | test yml 的 flyway 段缺失（`baseline-version` / `clean-disabled` 与 main 不一致） | 第 1 期必须先补齐 —— Flyway 处置已拍板**方案 A**（见 §5.1 第 5 项），补齐动作与 dump 灌库同批执行 |
 | 4 | `audit_probe_i118_b2` / `t_probe_i118` 两个空库残留 | 与 I118 相关，可另行清理 |
@@ -205,7 +205,7 @@ I213 §3 方案 A 写「加 `@Disabled` 或 `@Tag("destructive")`，并从默认
 - 本条主体仍为**纯登记 + 方案设计**；**唯一例外是 §8 第 1 期执行记录**（2026-12-01）：那是**验证性执行**，零仓库文件改动、零业务代码改动、零 DDL 对业务库，测试库为独立容器 `meiyetec-mysql-test` + 独立 volume `qiaopm_mysql_test-data`（端口 3309），与业务库数据卷**完全隔离**。除此之外：**未新增 compose service**、**未新增可执行脚本入库**、**未对业务库写库**。
 - §3.1 的 Q5 修复属**测试代码改动**，已单独提交 `6e70156`，不含在本文档提交内。
 - 所有结论基于：`pom.xml` / `application*.yml` / `docker-compose.yml` / 测试源码全量检索 + 运行期日志（`.audit-tmp/p3-mvn-test.log`）+ F176 §5 的 dump 前后比对。
-- **页面级验证 UNVERIFIED**（本批未打开浏览器）；**第 1 期可行性已 VERIFIED**（§8.2 实测），**第 2 期「34 类迁移 + 种子缺口评估」仍 UNVERIFIED**。
+- **页面级验证 UNVERIFIED**（本批未打开浏览器）；**第 1 期可行性已 VERIFIED**（§8.2 实测），**第 2 期「25 类迁移」已 VERIFIED（§9）；第 3 期 CI 守门仍 UNVERIFIED**。
 - §5.1 第 1 / 3 / 4 / 5 / 6 项为本轮新增确认（2026-11-30）：第 1 / 2 / 4 / 6 项为**静态分析 + 运行期 SQL 查询**结论（`information_schema` 对象统计、`crm_wallet` / `crm_wallet_transaction` 外键与 `tenant_id` 分布、`FlywayAutoBaseliner.java:43` 源码、`backend/src/test/resources/application.yml` 全文），第 5 项为**方案拍板**（方案 A）；**未修改任何业务代码、未建测试库、未执行 DDL、未写库**。
 - 未触达 `/dashboard`、`/mh/visual`、`/mh/consent`。
 - `audit/issues/issue-register.md` **本轮不写入**（单独批次）。
