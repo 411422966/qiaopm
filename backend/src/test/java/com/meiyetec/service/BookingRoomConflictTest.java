@@ -48,6 +48,8 @@ class BookingRoomConflictTest {
 
     // 测试用房间 + 时间段（必须与已有 booking 不冲突）
     private static final Long TEST_ROOM_ID = 1L;        // VIP1号房（真实存在）
+    // M01-04：storeId 兜底依赖 TenantContext.storeIds；测试未走 JwtInterceptor，需显式设置
+    private static final Long TEST_STORE_ID = 1L;       // 测试库 pos_store id=1（tenant_id=1）
     private static final LocalDateTime TEST_START = LocalDateTime.of(2030, 7, 1, 14, 0);
     private static final LocalDateTime TEST_END   = LocalDateTime.of(2030, 7, 1, 15, 0);
 
@@ -59,6 +61,7 @@ class BookingRoomConflictTest {
         TenantContext ctx = new TenantContext();
         ctx.setTenantId(TEST_TENANT);
         ctx.setUserId(1L);
+        ctx.setStoreIds(java.util.Set.of(TEST_STORE_ID));
         TenantContextHolder.set(ctx);
 
         String ts = String.valueOf(System.currentTimeMillis());
@@ -94,6 +97,7 @@ class BookingRoomConflictTest {
         TenantContext c = new TenantContext();
         c.setTenantId(TEST_TENANT);
         c.setUserId(1L);
+        c.setStoreIds(java.util.Set.of(TEST_STORE_ID));
         return c;
     }
 
@@ -127,6 +131,7 @@ class BookingRoomConflictTest {
                     b.setMemberPhone("13900000000");
                     b.setEmployeeId(empId);
                     b.setEmployeeName("技师 #" + empId);
+                    b.setStoreId(TEST_STORE_ID);
                     b.setRoomId(TEST_ROOM_ID);
                     b.setRoomName("VIP1号房");
                     b.setServiceItem("面部护理");
@@ -200,6 +205,7 @@ class BookingRoomConflictTest {
         b1.setMemberId(testMemberId);
         b1.setMemberName("BK-2-2 顺序测试");
         b1.setEmployeeId(1L);
+        b1.setStoreId(TEST_STORE_ID);
         b1.setRoomId(TEST_ROOM_ID);
         b1.setStartTime(TEST_START);
         b1.setEndTime(TEST_END);
@@ -212,6 +218,7 @@ class BookingRoomConflictTest {
         b2.setMemberId(testMemberId);
         b2.setMemberName("BK-2-2 顺序测试 2");
         b2.setEmployeeId(2L);  // 不同员工
+        b2.setStoreId(TEST_STORE_ID);
         b2.setRoomId(TEST_ROOM_ID);
         b2.setStartTime(TEST_START);
         b2.setEndTime(TEST_END);
@@ -234,6 +241,7 @@ class BookingRoomConflictTest {
         b1.setMemberId(testMemberId);
         b1.setMemberName("BK-2-3 房间 1");
         b1.setEmployeeId(1L);
+        b1.setStoreId(TEST_STORE_ID);
         b1.setRoomId(TEST_ROOM_ID);
         b1.setStartTime(TEST_START);
         b1.setEndTime(TEST_END);
@@ -245,6 +253,7 @@ class BookingRoomConflictTest {
         b2.setMemberId(testMemberId);
         b2.setMemberName("BK-2-3 房间 2");
         b2.setEmployeeId(2L);
+        b2.setStoreId(TEST_STORE_ID);
         b2.setRoomId(2L);  // 不同房间
         b2.setStartTime(TEST_START);
         b2.setEndTime(TEST_END);

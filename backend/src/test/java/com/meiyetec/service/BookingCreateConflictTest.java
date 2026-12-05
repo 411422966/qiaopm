@@ -52,6 +52,8 @@ class BookingCreateConflictTest {
 
     // 测试用员工 + 时间段（必须与已有 booking 不冲突）
     private static final Long TEST_EMPLOYEE_ID = 1L;   // 真实存在 (王雪梅)
+    // M01-04：storeId 兜底依赖 TenantContext.storeIds；测试未走 JwtInterceptor，需显式设置
+    private static final Long TEST_STORE_ID = 1L;       // 测试库 pos_store id=1（tenant_id=1）
     private static final LocalDateTime TEST_START = LocalDateTime.of(2030, 6, 1, 10, 0);
     private static final LocalDateTime TEST_END   = LocalDateTime.of(2030, 6, 1, 11, 0);
 
@@ -63,6 +65,7 @@ class BookingCreateConflictTest {
         TenantContext ctx = new TenantContext();
         ctx.setTenantId(TEST_TENANT);
         ctx.setUserId(1L);
+        ctx.setStoreIds(java.util.Set.of(TEST_STORE_ID));
         TenantContextHolder.set(ctx);
 
         String ts = String.valueOf(System.currentTimeMillis());
@@ -99,6 +102,7 @@ class BookingCreateConflictTest {
         TenantContext c = new TenantContext();
         c.setTenantId(TEST_TENANT);
         c.setUserId(1L);
+        c.setStoreIds(java.util.Set.of(TEST_STORE_ID));
         return c;
     }
 
@@ -130,6 +134,7 @@ class BookingCreateConflictTest {
                     b.setMemberPhone("13900000000");
                     b.setEmployeeId(TEST_EMPLOYEE_ID);
                     b.setEmployeeName("测试技师 #" + idx);
+                    b.setStoreId(TEST_STORE_ID);
                     b.setServiceItem("美容护理");
                     b.setStartTime(TEST_START);
                     b.setEndTime(TEST_END);
@@ -204,6 +209,7 @@ class BookingCreateConflictTest {
         b1.setMemberId(testMemberId);
         b1.setMemberName("BK-1-2 顺序测试");
         b1.setEmployeeId(TEST_EMPLOYEE_ID);
+        b1.setStoreId(TEST_STORE_ID);
         b1.setStartTime(TEST_START);
         b1.setEndTime(TEST_END);
         b1.setBookingDate(LocalDate.from(TEST_START));
@@ -215,6 +221,7 @@ class BookingCreateConflictTest {
         b2.setMemberId(testMemberId);
         b2.setMemberName("BK-1-2 顺序测试 2");
         b2.setEmployeeId(TEST_EMPLOYEE_ID);
+        b2.setStoreId(TEST_STORE_ID);
         b2.setStartTime(TEST_START);
         b2.setEndTime(TEST_END);
         b2.setBookingDate(LocalDate.from(TEST_START));
@@ -237,6 +244,7 @@ class BookingCreateConflictTest {
         b1.setMemberId(testMemberId);
         b1.setMemberName("时段 1");
         b1.setEmployeeId(TEST_EMPLOYEE_ID);
+        b1.setStoreId(TEST_STORE_ID);
         b1.setStartTime(TEST_START);
         b1.setEndTime(TEST_END);
         b1.setBookingDate(LocalDate.from(TEST_START));
@@ -248,6 +256,7 @@ class BookingCreateConflictTest {
         b2.setMemberId(testMemberId);
         b2.setMemberName("时段 2");
         b2.setEmployeeId(TEST_EMPLOYEE_ID);
+        b2.setStoreId(TEST_STORE_ID);
         b2.setStartTime(TEST_END);
         b2.setEndTime(TEST_END.plusHours(1));
         b2.setBookingDate(LocalDate.from(TEST_START));
