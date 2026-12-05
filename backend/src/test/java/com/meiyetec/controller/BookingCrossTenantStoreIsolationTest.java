@@ -36,7 +36,7 @@ import static org.junit.jupiter.api.Assertions.*;
  *   <li>TEST_TENANT_A = 900011（用于本测试）</li>
  *   <li>TEST_TENANT_B = 900012（跨租户对照）</li>
  *   <li>门店 fixture：pos_store（每个租户各 1 个）</li>
- *   <li>员工 fixture：biz_employee（每个租户各 1 个）</li>
+ *   <li>员工 fixture：pos_employee（每个租户各 1 个）</li>
  *   <li>会员 fixture：crm_member（每个租户各 1 个）</li>
  *   <li>预约冲突 fixture：biz_booking（未来时间，占用时段）</li>
  * </ul>
@@ -45,7 +45,6 @@ import static org.junit.jupiter.api.Assertions.*;
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 @org.springframework.test.annotation.DirtiesContext(classMode = org.springframework.test.annotation.DirtiesContext.ClassMode.AFTER_CLASS)
 @TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
-@Disabled("I214-B3：引用 biz_employee 表，业务库/测试库均不存在；biz_booking.employee_id 实际指向 pos_employee，疑似历史表名漂移，需业务侧确认后单独立 issue")
 class BookingCrossTenantStoreIsolationTest {
 
     private static final Long TENANT_A = 900011L;
@@ -101,20 +100,20 @@ class BookingCrossTenantStoreIsolationTest {
         // Tenant A employee
         String empCodeA = "P03EA" + ts;
         jdbc.update(
-            "INSERT INTO biz_employee(tenant_id, store_id, employee_name, employee_code, position, status) " +
-            "VALUES(?, ?, 'P0-3 技师A', ?, '美容师', 1)",
+            "INSERT INTO pos_employee(tenant_id, store_id, employee_name, employee_code, position, status, deleted) " +
+            "VALUES(?, ?, 'P0-3 技师A', ?, '美容师', 1, 0)",
             TENANT_A, storeAId, empCodeA);
         empAId = jdbc.queryForObject(
-            "SELECT id FROM biz_employee WHERE employee_code = ?", Long.class, empCodeA);
+            "SELECT id FROM pos_employee WHERE employee_code = ?", Long.class, empCodeA);
 
         // Tenant B employee
         String empCodeB = "P03EB" + ts;
         jdbc.update(
-            "INSERT INTO biz_employee(tenant_id, store_id, employee_name, employee_code, position, status) " +
-            "VALUES(?, ?, 'P0-3 技师B', ?, '美容师', 1)",
+            "INSERT INTO pos_employee(tenant_id, store_id, employee_name, employee_code, position, status, deleted) " +
+            "VALUES(?, ?, 'P0-3 技师B', ?, '美容师', 1, 0)",
             TENANT_B, storeBId, empCodeB);
         empBId = jdbc.queryForObject(
-            "SELECT id FROM biz_employee WHERE employee_code = ?", Long.class, empCodeB);
+            "SELECT id FROM pos_employee WHERE employee_code = ?", Long.class, empCodeB);
 
         // Tenant A member
         String memberNoA = "P03MA" + ts;
@@ -136,15 +135,15 @@ class BookingCrossTenantStoreIsolationTest {
 
         // Tenant A 员工排班 fixture（使 available() 能返回时段）
         jdbc.update(
-            "INSERT INTO biz_employee_schedule(tenant_id, employee_id, store_id, work_date, start_time, end_time, max_bookings, status) " +
-            "VALUES(?, ?, ?, ?, ?, ?, 4, 1)",
-            TENANT_A, empAId, storeAId, LocalDate.of(2030, 9, 15), FIXTURE_START.toLocalTime(), FIXTURE_END.toLocalTime());
+            "INSERT INTO biz_employee_schedule(tenant_id, employee_id, work_date, start_time, end_time, max_bookings, status) " +
+            "VALUES(?, ?, ?, ?, ?, 4, 1)",
+            TENANT_A, empAId, LocalDate.of(2030, 9, 15), FIXTURE_START.toLocalTime(), FIXTURE_END.toLocalTime());
 
         // Tenant B 员工排班 fixture
         jdbc.update(
-            "INSERT INTO biz_employee_schedule(tenant_id, employee_id, store_id, work_date, start_time, end_time, max_bookings, status) " +
-            "VALUES(?, ?, ?, ?, ?, ?, 4, 1)",
-            TENANT_B, empBId, storeBId, LocalDate.of(2030, 9, 15), FIXTURE_START.toLocalTime(), FIXTURE_END.toLocalTime());
+            "INSERT INTO biz_employee_schedule(tenant_id, employee_id, work_date, start_time, end_time, max_bookings, status) " +
+            "VALUES(?, ?, ?, ?, ?, 4, 1)",
+            TENANT_B, empBId, LocalDate.of(2030, 9, 15), FIXTURE_START.toLocalTime(), FIXTURE_END.toLocalTime());
 
         // Tenant A 时段占用预约 fixture（使 available() 返回非空 busy list）
         String bookNo = "P03-FIXTURE-" + ts;
@@ -165,7 +164,7 @@ class BookingCrossTenantStoreIsolationTest {
             jdbc.update("DELETE FROM biz_booking WHERE booking_no LIKE 'P03-%'");
             jdbc.update("DELETE FROM biz_employee_schedule WHERE employee_id IN (?, ?)", empAId, empBId);
             jdbc.update("DELETE FROM crm_member WHERE member_no LIKE 'P03M%'");
-            jdbc.update("DELETE FROM biz_employee WHERE employee_code LIKE 'P03E%'");
+            jdbc.update("DELETE FROM pos_employee WHERE employee_code LIKE 'P03E%'");
             jdbc.update("DELETE FROM pos_store WHERE store_code LIKE 'P03S%'");
             jdbc.update("DELETE FROM sys_tenant WHERE tenant_code IN ('TEST_P03_A', 'TEST_P03_B')");
         } catch (Exception ignored) {}

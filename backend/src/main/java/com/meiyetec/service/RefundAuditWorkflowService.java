@@ -104,14 +104,15 @@ public class RefundAuditWorkflowService {
 
         if (rules.isEmpty()) {
             // 2) 无租户规则 → 按默认阈值
+            //    无论金额多少，起始相位都是 PENDING_STORE（具体级别由 resolveAuditLevel() 单独计算）
             if (amount.compareTo(THRESHOLD_FINANCE_MIN) > 0) {
-                return AUDIT_STATUS_PENDING_STORE;  // 需 3 级
+                return AUDIT_STATUS_PENDING_STORE;
             }
             if (amount.compareTo(THRESHOLD_HQ_MIN) > 0) {
-                return AUDIT_STATUS_PENDING_STORE;  // 需 2 级
+                return AUDIT_STATUS_PENDING_STORE;
             }
             if (amount.compareTo(BigDecimal.ZERO) > 0) {
-                return AUDIT_STATUS_PENDING_STORE;  // 需 1 级
+                return AUDIT_STATUS_PENDING_STORE;
             }
             return null;
         }
