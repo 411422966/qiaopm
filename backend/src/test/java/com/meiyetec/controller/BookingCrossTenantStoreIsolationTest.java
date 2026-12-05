@@ -44,6 +44,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @SpringBootTest
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 @org.springframework.test.annotation.DirtiesContext(classMode = org.springframework.test.annotation.DirtiesContext.ClassMode.AFTER_CLASS)
+@TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 @Disabled("I214-B3：引用 biz_employee 表，业务库/测试库均不存在；biz_booking.employee_id 实际指向 pos_employee，疑似历史表名漂移，需业务侧确认后单独立 issue")
 class BookingCrossTenantStoreIsolationTest {
 
