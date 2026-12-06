@@ -198,10 +198,53 @@ jobs:
 
       - name: Initialize test database
         run: |
+          set -e
           for f in backend/src/main/resources/db/test-init/*.sql; do
             echo "Applying $f ..."
-            mysql -h 127.0.0.1 -P 3306 -uroot -proot123 meiyetec_test < "$f"
+            mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -uroot -proot123 meiyetec_test < "$f"
           done
+          # ---- RBAC 种子：让 admin 具备 SUPER_ADMIN 全量权限 ----
+          # test-init/*.sql 只建表 + 播种 sys_user/sys_tenant，
+          # 不播种 sys_role / sys_user_role / sys_role_permission，
+          # 导致 smoke.ps1 登录后所有 @RequirePermission 接口全部 403。
+          # 0) 对齐 admin 口令：test-init/03b_user.sql 里的 hash 对应 admin123456，
+          #    而 tests/smoke.ps1 硬编码 $LoginPwd = '123456'（生产 admin 同为 123456）。
+          #    不对齐则登录直接 401，smoke.ps1 会在 Step 0 exit 1。
+          mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -uroot -proot123 meiyetec_test -e "
+          UPDATE sys_user SET password = '\$2a\$10\$2hvRScbOxgVRMwnQGeiux.PVxNj0ghNKgHnQs8xjVx/AbvyMzlBC.'
+          WHERE username = 'admin';"
+          # 1) SUPER_ADMIN 角色（sys_role.role_code 唯一，INSERT IGNORE 幂等）
+          mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -uroot -proot123 meiyetec_test -e "
+          INSERT IGNORE INTO sys_role (tenant_id, role_code, role_name, description, status)
+          VALUES (1, 'SUPER_ADMIN', '超级管理员', 'CI 集成测试用超级管理员', 1);"
+          # 2) admin(id=1) 绑定 SUPER_ADMIN
+          mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -uroot -proot123 meiyetec_test -e "
+          INSERT IGNORE INTO sys_user_role (user_id, role_id)
+          SELECT u.id, r.id FROM sys_user u, sys_role r
+          WHERE u.username = 'admin' AND r.role_code = 'SUPER_ADMIN';"
+          # 3) 把已有的全部权限码绑给 SUPER_ADMIN
+          mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -uroot -proot123 meiyetec_test -e "
+          INSERT IGNORE INTO sys_role_permission (role_id, permission_id)
+          SELECT r.id, p.id FROM sys_role r, sys_permission p WHERE r.role_code = 'SUPER_ADMIN';"
+          # 4) 数据范围 ALL（否则 admin 走默认 SELF，列表接口按门店过滤后全空）
+          mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -uroot -proot123 meiyetec_test -e "
+          INSERT IGNORE INTO sys_role_data_scope (role_id, data_scope, data_scope_value, remark)
+          SELECT r.id, 'ALL', NULL, 'CI 集成测试全量数据范围' FROM sys_role r WHERE r.role_code = 'SUPER_ADMIN';"
+          # 5) 验证种子已就位
+          #    注意：sys_permission 在建库时是空表（test-init 只建表不播种权限码），
+          #    权限码由应用启动后的 PermissionAutoRegistrar 写入，
+          #    故此处 sys_role_permission 计数可能为 0，属正常；
+          #    真正让 smoke.ps1 不 403 的是「admin 绑上 SUPER_ADMIN」+
+          #    「后端就绪后重绑权限码」两步（见下一步骤）。
+          mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -uroot -proot123 meiyetec_test -N -e "
+          SELECT 'sys_role_SUPER_ADMIN', COUNT(*) FROM sys_role WHERE role_code='SUPER_ADMIN'
+          UNION ALL SELECT 'sys_user_role_admin', COUNT(*) FROM sys_user_role ur
+            JOIN sys_user u ON u.id=ur.user_id JOIN sys_role r ON r.id=ur.role_id
+            WHERE u.username='admin' AND r.role_code='SUPER_ADMIN'
+          UNION ALL SELECT 'sys_role_permission', COUNT(*) FROM sys_role_permission rp
+            JOIN sys_role r ON r.id=rp.role_id WHERE r.role_code='SUPER_ADMIN'
+          UNION ALL SELECT 'sys_role_data_scope_ALL', COUNT(*) FROM sys_role_data_scope ds
+            JOIN sys_role r ON r.id=ds.role_id WHERE r.role_code='SUPER_ADMIN' AND ds.data_scope='ALL';"
 
       - name: Start backend in background
         working-directory: backend
@@ -221,6 +264,22 @@ jobs:
           done
           echo "Backend failed to start in time"
           exit 1
+
+      - name: Bind auto-registered permissions to SUPER_ADMIN
+        run: |
+          set -e
+          # PermissionAutoRegistrar 在应用启动 2 秒后才把 @RequirePermission 声明的权限码
+          # 写进 sys_permission（新增 N 条）。建库时的那次绑定覆盖不到这批新码，
+          # 若不重绑，smoke.ps1 会对这些接口返回 403。
+          sleep 15
+          mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -uroot -proot123 meiyetec_test -e "
+          INSERT IGNORE INTO sys_role_permission (role_id, permission_id)
+          SELECT r.id, p.id FROM sys_role r, sys_permission p
+          WHERE r.role_code = 'SUPER_ADMIN' AND p.deleted = 0 AND p.status = 1;"
+          mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -uroot -proot123 meiyetec_test -N -e "
+          SELECT 'sys_permission_total', COUNT(*) FROM sys_permission
+          UNION ALL SELECT 'super_admin_bound', COUNT(*) FROM sys_role_permission rp
+            JOIN sys_role r ON r.id=rp.role_id WHERE r.role_code='SUPER_ADMIN';"
 
       - name: Run integration tests
         shell: pwsh
