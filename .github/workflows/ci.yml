@@ -63,8 +63,20 @@ jobs:
           key: ${{ runner.os }}-m2-${{ hashFiles('backend/pom.xml') }}
           restore-keys: ${{ runner.os }}-m2-
 
+      - name: Initialize test database
+        run: |
+          for f in backend/src/main/resources/db/test-init/*.sql; do
+            echo "Applying $f ..."
+            mysql -h 127.0.0.1 -P 3306 -uroot -proot123 meiyetec_test < "$f"
+          done
+        shell: bash
+
       - name: Backend compile + unit test
         working-directory: backend
+        env:
+          SPRING_DATASOURCE_URL: jdbc:mysql://127.0.0.1:3306/meiyetec_test?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_bin&serverTimezone=Asia/Shanghai&createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+          SPRING_DATASOURCE_USERNAME: root
+          SPRING_DATASOURCE_PASSWORD: root123
         run: mvn -B -DskipTests=false test
 
       - name: Backend package (skip tests for fast CI)
