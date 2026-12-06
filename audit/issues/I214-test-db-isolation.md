@@ -187,7 +187,7 @@
 | # | 项 | 说明 |
 |---|---|---|
 | 1 | ~~34 个写库类未迁移~~ **已完成**（25 类：23 绿 + 2 @Disabled，见 §9） | — |
-| 2 | 无 CI 守门 | 待第 3 期 |
+| 2 | ~~无 CI 守门~~ **已完成**（见 §10） | — |
 | 3 | test yml 的 flyway 段缺失（`baseline-version` / `clean-disabled` 与 main 不一致） | 第 1 期必须先补齐 —— Flyway 处置已拍板**方案 A**（见 §5.1 第 5 项），补齐动作与 dump 灌库同批执行 |
 | 4 | `audit_probe_i118_b2` / `t_probe_i118` 两个空库残留 | 与 I118 相关，可另行清理 |
 | 5 | `db/migration/V1__init_baseline.sql` 是 GBK mojibake（I010） | 与本条正交，但阻碍「空库靠 Flyway 建表」路径 |
@@ -205,7 +205,7 @@ I213 §3 方案 A 写「加 `@Disabled` 或 `@Tag("destructive")`，并从默认
 - 本条主体仍为**纯登记 + 方案设计**；**唯一例外是 §8 第 1 期执行记录**（2026-12-01）：那是**验证性执行**，零仓库文件改动、零业务代码改动、零 DDL 对业务库，测试库为独立容器 `meiyetec-mysql-test` + 独立 volume `qiaopm_mysql_test-data`（端口 3309），与业务库数据卷**完全隔离**。除此之外：**未新增 compose service**、**未新增可执行脚本入库**、**未对业务库写库**。
 - §3.1 的 Q5 修复属**测试代码改动**，已单独提交 `6e70156`，不含在本文档提交内。
 - 所有结论基于：`pom.xml` / `application*.yml` / `docker-compose.yml` / 测试源码全量检索 + 运行期日志（`.audit-tmp/p3-mvn-test.log`）+ F176 §5 的 dump 前后比对。
-- **页面级验证 UNVERIFIED**（本批未打开浏览器）；**第 1 期可行性已 VERIFIED**（§8.2 实测），**第 2 期「25 类迁移」已 VERIFIED（§9）；第 3 期 CI 守门仍 UNVERIFIED**。
+- **页面级验证 UNVERIFIED**（本批未打开浏览器）；**第 1 期可行性已 VERIFIED**（§8.2 实测），**第 2 期「25 类迁移」已 VERIFIED（§9）；第 3 期 CI 守门已 VERIFIED（见 §10）**。
 - §5.1 第 1 / 3 / 4 / 5 / 6 项为本轮新增确认（2026-11-30）：第 1 / 2 / 4 / 6 项为**静态分析 + 运行期 SQL 查询**结论（`information_schema` 对象统计、`crm_wallet` / `crm_wallet_transaction` 外键与 `tenant_id` 分布、`FlywayAutoBaseliner.java:43` 源码、`backend/src/test/resources/application.yml` 全文），第 5 项为**方案拍板**（方案 A）；**未修改任何业务代码、未建测试库、未执行 DDL、未写库**。
 - 未触达 `/dashboard`、`/mh/visual`、`/mh/consent`。
 - `audit/issues/issue-register.md` **本轮不写入**（单独批次）。
