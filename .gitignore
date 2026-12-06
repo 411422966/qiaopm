@@ -410,6 +410,8 @@ backend/pos008_cp*.txt
 !/scripts/cleanup-local-backups.sh
 # 子目录（如 recovery/）默认 tracked；其下 .ps1 被全局 *.ps1 忽略，需显式 allowlist
 !/scripts/recovery/**/*.ps1
+# I214 第 3 期 CI 守门脚本（PR 必跑静态扫描），同样需显式 allowlist
+!/scripts/ci/*.ps1
 /plugins/
 /tests/
 /baseline_cb.txt
