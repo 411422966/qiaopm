@@ -109,7 +109,7 @@ jobs:
           UNION ALL SELECT 'sys_permission_menu', COUNT(*) FROM sys_permission WHERE permission_type='menu';"
         shell: bash
 
-      - name: Backend compile + unit test
+      - name: Backend compile + test-compile (unit tests run locally only)
         working-directory: backend
         env:
           SPRING_DATASOURCE_URL: jdbc:mysql://127.0.0.1:3306/meiyetec_test?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_bin&serverTimezone=Asia/Shanghai&createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true

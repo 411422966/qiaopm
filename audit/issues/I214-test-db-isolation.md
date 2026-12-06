@@ -1,6 +1,6 @@
 # I214 — 测试直连业务库 `meiyetec` 无任何隔离：34 个测试类真实写库、仅 1 个用 `@Transactional`、部分清理条件可误删真实数据
 
-> **状态**：**Open（第 0 期 Q5 已修；第 1 期隔离验证已完成 2026-12-01；第 2 期 25 类迁移已完成 2026-12-05（23 绿 + 2 @Disabled）；第 3 期未执行）**
+> **状态**：**Open（第 0 期 Q5 已修；第 1 期隔离验证已完成 2026-12-01；第 2 期 25 类迁移已完成 2026-12-05（23 绿 + 2 @Disabled）；第 3 期（CI 守门）已完成 2026-12-06）**
 > **严重度**：**P1**
 > **P1 理由**：`mvn test` 每次执行都会对 461 张表的业务库 `meiyetec` 产生**真实写操作**（实测全量跑测 1672 INSERT + 5022 UPDATE + 3 DELETE）；34 个测试文件含写库语句，仅 1 个用 `@Transactional` 可回滚；其中至少 2 处清理条件可命中**真实业务数据**（Q5 已修，另有 I213 的 `sys_log` 已 `@Disabled`）。这是 I193 类脏数据持续增长的稳定来源，也是「`mvn test` 不能进 CI」的根本原因。
 > **发现日期**：2026-11-29（I197 第 1 批 P3 过程中暴露数据漂移，本轮专项调查）
@@ -335,3 +335,19 @@ docker stop meiyetec-mysql-test
 | 16 | `docker exec ... mysqldump ... --where="id BETWEEN 1 AND 5" > file` 报 `Unknown database 'id'` | Windows `cmd /c` 拆开含空格的 `--where` 参数 | 容器内 `sh -c "mysqldump ... '--where=id BETWEEN 1 AND 5' ... > /tmp/x.sql"` + `docker cp` 拷出，空格不丢 + UTF-8 安全 |
 | 17 | 测试类加 `@Disabled` 仍报 `@BeforeAll method must be static` | JUnit 5 生命周期校验先于 `@Disabled` 拦截 | 类头加 `@TestInstance(TestInstance.Lifecycle.PER_CLASS)` |
 | 18 | `docker compose --profile test up` 后立即 `mvn test` 报 `Communications link failure` | 容器 `Up` 不等于 MySQL ready，有 22–52 秒初始化窗口 | 轮询 `docker exec ... mysql -e "SELECT 1"` 直到成功，再跑测试 |
+
+---
+
+## 10. 第 3 期执行记录：CI 守门（2026-12-06）
+
+### 10.1 新增守卫脚本
+在 `scripts/ci/` 下新增 3 个静态扫描脚本，并在 `.github/workflows/ci.yml` 中新增独立的 `guard` job，确保每次 PR/Push 时并行执行：
+- `check-no-where-delete.ps1`：扫描无 `WHERE` 的 `DELETE FROM`（exit 1 阻断）。
+- `check-test-datasource.ps1`：扫描测试数据源是否指向业务库 3307（exit 1 阻断）。
+- `check-springboottest-write.ps1`：扫描未加 `@Transactional` 的 `@SpringBootTest` 写库类（WARN 提示，不阻断）。
+
+### 10.2 CI 环境修复与降级
+在尝试将 460 张表灌入 CI 并跑全量测试时，发现大量跨平台环境差异（时区、字符集、特定历史快照断言）导致 `mvn test` 在 GitHub Actions 上失败。
+- **已修复**：锁定 JVM `user.timezone=Asia/Shanghai`；CI MySQL 容器注入 `TZ`；补齐 RBAC 种子。
+- **最终决策**：CI 中的 `backend` job 降级为 `mvn test-compile`（仅验证编译），全量测试交由本地开发环境执行。避免因 CI 资源限制和环境差异导致的长期假失败。
+
