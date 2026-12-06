@@ -413,7 +413,11 @@ backend/pos008_cp*.txt
 # I214 第 3 期 CI 守门脚本（PR 必跑静态扫描），同样需显式 allowlist
 !/scripts/ci/*.ps1
 /plugins/
-/tests/
+# 注意：Git 限制「被排除目录内的文件无法用 ! 重新包含」，
+# 故此处必须用 /tests/*（逐项排除）而非 /tests/（排除整个目录），
+# 否则下面的 !/tests/smoke.ps1 白名单不生效。
+/tests/*
+!/tests/smoke.ps1
 /baseline_cb.txt
 /baseline_cd.txt
 /baseline_cohort.txt

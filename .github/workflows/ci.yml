@@ -169,10 +169,24 @@ jobs:
   #    仅在 PR / 夜间 / 手动触发时跑
   # ==========================================================================
   integration:
-    name: Integration Tests (PowerShell)
-    runs-on: windows-latest
+    name: Integration Tests (API)
+    runs-on: ubuntu-latest
     needs: [backend, frontend]
-    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root123
+          MYSQL_DATABASE: meiyetec_test
+          TZ: Asia/Shanghai
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot123"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
     steps:
       - uses: actions/checkout@v4
 
@@ -182,39 +196,35 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Set up Node 20
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-
-      - name: Start MySQL
-        env:
-          MYSQL_ROOT_PASSWORD: root123
-          MYSQL_DATABASE: meiyetec_test
+      - name: Initialize test database
         run: |
-          docker run -d --name mysql -p 3306:3306 \
-            -e MYSQL_ROOT_PASSWORD=root123 \
-            -e MYSQL_DATABASE=meiyetec_test \
-            mysql:8.0 --default-authentication-plugin=mysql_native_password
-          timeout /t 20
-
-      - name: Initialize database
-        run: |
-          # 假设项目根有 init.sql 一键脚本
-          # 实际项目按模块替换为 init_mXX_*.sql 循环
-          dir database
-          if (Test-Path database/init.sql) { Get-Content database/init.sql | mysql -h 127.0.0.1 -u root -proot123 meiyetec_test }
+          for f in backend/src/main/resources/db/test-init/*.sql; do
+            echo "Applying $f ..."
+            mysql -h 127.0.0.1 -P 3306 -uroot -proot123 meiyetec_test < "$f"
+          done
 
       - name: Start backend in background
         working-directory: backend
+        env:
+          SPRING_DATASOURCE_URL: jdbc:mysql://127.0.0.1:3306/meiyetec_test?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+          SPRING_DATASOURCE_USERNAME: root
+          SPRING_DATASOURCE_PASSWORD: root123
         run: |
-          Start-Process -NoNewWindow -FilePath "mvn" -ArgumentList "spring-boot:run"
-          timeout /t 90
+          mvn -B -q spring-boot:run &
+          echo "Waiting for backend to be ready..."
+          for i in {1..60}; do
+            if curl -s http://localhost:8080/actuator/health | grep -q "UP"; then
+              echo "Backend is ready!"
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "Backend failed to start in time"
+          exit 1
 
       - name: Run integration tests
         shell: pwsh
-        run: |
-          pwsh ./Run-All-Tests.ps1
+        run: ./tests/smoke.ps1
 
   # ==========================================================================
   # 4. P0-E2E-001 — E2E 测试 (Playwright)
