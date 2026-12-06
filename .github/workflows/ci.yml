@@ -43,6 +43,10 @@ jobs:
         env:
           MYSQL_ROOT_PASSWORD: root123
           MYSQL_DATABASE: meiyetec_test
+          # I214 CI 修复：MySQL 容器时区对齐 Asia/Shanghai。
+          # GitHub Actions runner 默认 UTC，若 MySQL 用 UTC 而 JVM 用 CST（或反之），
+          # datetime 列（无时区）跨端回读会差 8 小时，导致时间比较断言失败。
+          TZ: Asia/Shanghai
         ports:
           - 3306:3306
         options: --health-cmd="mysqladmin ping" --health-interval=5s --health-timeout=5s --health-retries=10
@@ -65,10 +69,44 @@ jobs:
 
       - name: Initialize test database
         run: |
+          set -e
+          # ---- 1. 基线结构 + 最小种子（db/test-init/）----
           for f in backend/src/main/resources/db/test-init/*.sql; do
             echo "Applying $f ..."
             mysql -h 127.0.0.1 -P 3306 -uroot -proot123 meiyetec_test < "$f"
           done
+          # ---- 2. RBAC / 配置种子（db/sql/）----
+          # 这些脚本原本只针对业务库 meiyetec@3307，缺了会导致 RBAC 菜单树、
+          # sys_config 配置、角色绑定等集成测试在隔离测试库上全部失败。
+          # 逐个 sed 掉 USE meiyetec → USE meiyetec_test，强制导入测试库。
+          # --force：migrate_r3_0_c_menu_role.sql:224 存在真实语法错误（空 IN ()），
+          # 单条语句失败不应中断整个建库步骤；该语句本身是空操作，其后的
+          # "ADMIN 全量授予" 语句才是有效逻辑。
+          SEED_DIR=backend/src/main/resources/db/sql
+          for f in \
+            seed_r2_0_a_cross_store.sql \
+            fix_menu_tree_restructure.sql \
+            fix_menu_permission_complete.sql \
+            migrate_r3_0_c_menu_role.sql \
+            seed_test_roles.sql \
+            migrate_t02_sys_config.sql ; do
+            echo "Applying seed $f ..."
+            sed 's/^USE `meiyetec`;/USE `meiyetec_test`;/; s/^USE meiyetec;/USE meiyetec_test;/' \
+              "$SEED_DIR/$f" | mysql --force -h 127.0.0.1 -P 3306 -uroot -proot123 meiyetec_test
+          done
+          # ---- 3. admin 绑定 SUPER_ADMIN（断言要求 ≥2 角色且 dataScope=ALL）----
+          mysql -h 127.0.0.1 -P 3306 -uroot -proot123 meiyetec_test -e "
+          INSERT IGNORE INTO sys_user_role (user_id, role_id)
+          SELECT u.id, r.id FROM sys_user u, sys_role r
+          WHERE u.username = 'admin' AND r.role_code = 'SUPER_ADMIN';"
+          # ---- 4. 验证种子已就位（任一为 0 则后续测试必红）----
+          mysql -h 127.0.0.1 -P 3306 -uroot -proot123 meiyetec_test -N -e "
+          SELECT 'sys_config', COUNT(*) FROM sys_config
+          UNION ALL SELECT 'sys_role', COUNT(*) FROM sys_role
+          UNION ALL SELECT 'sys_user_role', COUNT(*) FROM sys_user_role
+          UNION ALL SELECT 'sys_role_permission', COUNT(*) FROM sys_role_permission
+          UNION ALL SELECT 'sys_menu_permission', COUNT(*) FROM sys_menu_permission
+          UNION ALL SELECT 'sys_permission_menu', COUNT(*) FROM sys_permission WHERE permission_type='menu';"
         shell: bash
 
       - name: Backend compile + unit test

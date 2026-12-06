@@ -243,6 +243,19 @@
                 </configuration>
             </plugin>
             <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <!-- I214 CI 修复：强制 JVM 时区为 Asia/Shanghai。
+                         GitHub Actions runner 默认 UTC，本地 Windows 为 Asia/Shanghai；
+                         MySQL 侧 serverTimezone=Asia/Shanghai，若 JVM 用 UTC 则
+                         datetime 列（无时区）回读后与 LocalDateTime.now() 相差 8 小时，
+                         导致 RefundAuditWorkflowServiceE2eTest.e2e_slaTimeout 等
+                         时间比较断言在 CI 上失败、在本地通过。 -->
+                    <argLine>-Duser.timezone=Asia/Shanghai -Dfile.encoding=UTF-8</argLine>
+                </configuration>
+            </plugin>
+            <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <configuration>
