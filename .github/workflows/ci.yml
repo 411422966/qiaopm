@@ -8,6 +8,30 @@ on:
 
 jobs:
   # ==========================================================================
+  # 0. 静态守门（I214）— 独立 job，无 needs，与 backend/frontend 并行快速失败
+  #    - check-no-where-delete   : 无 WHERE 的 DELETE FROM → exit 1（红）
+  #    - check-test-datasource   : 测试库指向业务库 3307 → exit 1（红）
+  #    - check-springboottest-write: 仅 WARN，恒 exit 0（不阻断）
+  # ==========================================================================
+  guard:
+    name: Guard (I214 static checks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check no-WHERE DELETE
+        shell: pwsh
+        run: ./scripts/ci/check-no-where-delete.ps1
+
+      - name: Check test datasource
+        shell: pwsh
+        run: ./scripts/ci/check-test-datasource.ps1
+
+      - name: Check @SpringBootTest write classes (WARN only)
+        shell: pwsh
+        run: ./scripts/ci/check-springboottest-write.ps1
+
+  # ==========================================================================
   # 1. 后端构建 + 单元测试
   # ==========================================================================
   backend:
