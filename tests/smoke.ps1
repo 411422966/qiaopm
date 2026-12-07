@@ -1,5 +1,18 @@
-﻿# E2E Golden Path Smoke Test
+﻿# API 契约与存活校验（Contract & Liveness Smoke Test）
 # 美业 SaaS 系统回归测试
+#
+# I214 降级说明：
+#   本脚本运行在纯净的隔离测试库（db/test-init）上，业务数据为空是**正常**的，
+#   因此不再对 $resp.data / 数组长度 / 具体业务数值做强校验。
+#   判定口径改为「契约与存活」：
+#     PASS = 请求成功发出 + 响应结构合法（合法 JSON 且含数值 code 字段）
+#     PASS = HTTP 2xx / 3xx / 4xx（400 参数错、401 未登录、403 无权限 均属预期响应）
+#     FAIL = HTTP 5xx（服务端错误）
+#     FAIL = HTTP 404 / 405 / 501（路由不存在 = 契约漂移）
+#     FAIL = 返回 SPA HTML（路由未命中，落到 SpaFallbackController）
+#     FAIL = 响应体非 JSON 或缺少 code 字段（契约漂移）
+#     FAIL = 无法连接（后端未启动）
+#   空数据本身不算失败；判定的是「接口是否还在、契约是否漂移」。
 $ErrorActionPreference = "Continue"
 $BaseUrl = "http://localhost:8080"
 $LoginUser = "admin"
@@ -8,7 +21,9 @@ $LoginPwd  = "admin123456"
 $global:Token = ""
 $global:Pass = 0
 $global:Fail = 0
+$global:BusinessErrors = 0
 $global:StartTime = Get-Date
+$global:Results = @()
 
 function Set-Header([hashtable]$h) {
     $h["Authorization"] = "Bearer $($global:Token)"
@@ -22,7 +37,6 @@ function Run-Case {
         [string]$Method,
         [string]$Url,
         [string]$Body = "",
-        [string]$ExpectCode = "200",
         [int]$TimeoutSec = 8
     )
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
@@ -38,29 +52,66 @@ function Run-Case {
         $code = $r.StatusCode
         $bodyStr = $r.Content
     } catch {
-        if ($_.Exception.Response) { $code = [int]$_.Exception.Response.StatusCode } else { $code = -1 }
-        $bodyStr = $_.Exception.Message
+        # Invoke-WebRequest 对 4xx/5xx 会抛异常，但响应体里仍带着统一封装的 JSON，
+        # 必须把它取出来，否则 4xx 会被误判成「非 JSON 契约漂移」。
+        if ($_.Exception.Response) {
+            $code = [int]$_.Exception.Response.StatusCode
+            $bodyStr = ""
+            try {
+                $stream = $_.Exception.Response.GetResponseStream()
+                if ($stream) {
+                    $reader = New-Object System.IO.StreamReader($stream, [System.Text.Encoding]::UTF8)
+                    $bodyStr = $reader.ReadToEnd()
+                    $reader.Close()
+                }
+            } catch { $bodyStr = "" }
+            if (-not $bodyStr) { $bodyStr = $_.Exception.Message }
+        } else {
+            # 无 Response 对象 = 连接层失败（后端未启动 / DNS / 超时）
+            $code = -1
+            $bodyStr = $_.Exception.Message
+        }
     }
     $sw.Stop()
 
+    # ── 契约与存活判定 ──
+    # 合法响应 = 能解析出数值 code 字段的 JSON（Result 统一封装）
     $isHtml = $bodyStr -match '^<!DOCTYPE|^<html'
     $bizCode = ""
-    if ($bodyStr -match '"code"\s*:\s*(\d+)') { $bizCode = $matches[1] }
+    $hasContract = $false
+    if ($bodyStr -match '"code"\s*:\s*(\d+)') {
+        $bizCode = $matches[1]
+        $hasContract = $true
+    }
 
-    # ── 分类 ──
     $cat = "?"; $st = ""
-    if ($code -eq 401 -or $code -eq 403) {
-        $cat = "D-auth"; $st = "[AUTH]"; $global:Pass++
+    if ($code -eq -1) {
+        # 无法连接（后端未启动 / 网络不可达）
+        $cat = "E-conn"; $st = "[CONN]"; $global:Fail++
+    } elseif ($code -ge 500) {
+        # 服务端错误 —— 真正的失败
+        $cat = "D-server"; $st = "[500]"; $global:Fail++
+    } elseif ($code -eq 404 -or $code -eq 405 -or $code -eq 501) {
+        # 路由不存在 / 方法不允许 = 契约漂移
+        $cat = "D-contract"; $st = "[404]"; $global:Fail++
     } elseif ($isHtml) {
-        $cat = "A-missing"; $st = "[MISS]"; $global:Fail++
-    } elseif ($bizCode -eq "200" -and $code -ge 200 -and $code -lt 400) {
-        $cat = "B-ok"; $st = "[PASS]"; $global:Pass++
-    } elseif ($bizCode -eq $ExpectCode -and $code -ge 200 -and $code -lt 400) {
-        $cat = "B-ok"; $st = "[PASS]"; $global:Pass++
-    } elseif ($bizCode -match '^[45]\d{2}$') {
-        $cat = "C-biz-err"; $st = "[BIZERR]"; $global:Fail++
+        # 落到 SpaFallbackController = 该 API 路由不存在
+        $cat = "D-contract"; $st = "[HTML]"; $global:Fail++
+    } elseif ($hasContract) {
+        # 契约合法。2xx = 业务成功；4xx = 业务/权限拒绝（空库下的预期响应）
+        # 特别注意：GlobalExceptionHandler 对 SYSTEM_ERROR / DB_ERROR 返回的是
+        # HTTP 200 + bizCode=500（见 GlobalExceptionHandler.java:85-90），
+        # 这类必须判 FAIL，不能因为 HTTP 200 就放过。
+        if ($bizCode -eq "500") {
+            $cat = "D-server"; $st = "[BIZ500]"; $global:Fail++
+        } elseif ($code -ge 200 -and $code -lt 300) {
+            $cat = "B-ok"; $st = "[OK]"; $global:Pass++
+        } else {
+            $cat = "C-biz-err"; $st = "[BIZERR]"; $global:BusinessErrors++; $global:Pass++
+        }
     } else {
-        $cat = "C-unknown"; $st = "[FAIL]"; $global:Fail++
+        # 响应体不是带 code 的 JSON = 契约漂移
+        $cat = "D-contract"; $st = "[NOJSON]"; $global:Fail++
     }
 
     $snip = if ($bodyStr.Length -gt 90) { $bodyStr.Substring(0,90) + ".." } else { $bodyStr }
@@ -77,16 +128,21 @@ function Get-Json([string]$Url) {
 }
 
 # ───── Step 0: 登录 ─────
+# 账号来自 db/test-init/03b_user.sql 的种子：admin / admin123456
+# 若登录失败 → 后端不可用或种子未导入，整个脚本无意义，直接 exit 1（CI 会红）。
 Write-Host "`n=== Step 0: 登录 ===" -ForegroundColor Yellow
 $loginBody = '{"username":"' + $LoginUser + '","password":"' + $LoginPwd + '"}'
 try {
     $loginResp = (Invoke-WebRequest -UseBasicParsing -Uri "$BaseUrl/auth/login" -Method POST -Headers @{"Content-Type"="application/json"} -Body $loginBody -TimeoutSec 12).Content | ConvertFrom-Json
 } catch { $loginResp = $null }
-if ($loginResp -and $loginResp.code -eq 200) {
+if ($loginResp -and $loginResp.code -eq 200 -and $loginResp.data -and $loginResp.data.token) {
     $global:Token = $loginResp.data.token
-    Write-Host "✅ 登录成功" -ForegroundColor Green
+    Write-Host "✅ 登录成功 (user=$LoginUser)" -ForegroundColor Green
 } else {
-    Write-Host "❌ 登录失败" -ForegroundColor Red
+    Write-Host "❌ 登录失败：无法取得 token（后端未就绪？或 db/test-init 种子未导入？）" -ForegroundColor Red
+    if ($loginResp) {
+        Write-Host ("   响应 code={0} message={1}" -f $loginResp.code, $loginResp.message) -ForegroundColor Red
+    }
     exit 1
 }
 
@@ -317,9 +373,11 @@ Run-Case "P18-调度" "LBS调度"        "GET"  "/lbs/list"
 Run-Case "P18-自助" "Kiosk"          "GET"  "/kiosk/list"
 
 Write-Host "`n================================" -ForegroundColor Cyan
-Write-Host "Smoke Test Summary" -ForegroundColor Cyan
-Write-Host "  PASS [B-ok/AUTH]: $($global:Pass)" -ForegroundColor Green
-Write-Host "  FAIL [MISS/BIZERR]: $($global:Fail)" -ForegroundColor Red
+Write-Host "Smoke Test Summary (契约与存活)" -ForegroundColor Cyan
+Write-Host "  PASS [OK + BIZERR]: $($global:Pass)" -ForegroundColor Green
+Write-Host "    ├ 业务成功 2xx : $($global:Pass - $global:BusinessErrors)" -ForegroundColor Green
+Write-Host "    └ 业务拒绝 4xx : $global:BusinessErrors (空库下的预期响应)" -ForegroundColor Yellow
+Write-Host "  FAIL [5xx/404/契约漂移]: $($global:Fail)" -ForegroundColor Red
 $total = $global:Pass + $global:Fail
 Write-Host "  TOTAL: $total" -ForegroundColor Cyan
 Write-Host "  PASS RATE: $([math]::Round($global:Pass*100.0/$total,1))%" -ForegroundColor Cyan
@@ -332,6 +390,15 @@ Write-Host "`n----- Category Breakdown -----" -ForegroundColor Cyan
 $global:Results | Group-Object Category | ForEach-Object {
     "{0,-15}  count={1,3}" -f $_.Name, $_.Count
 } | Write-Host
+
+# 失败清单（CI 里直接看这段定位问题）
+$fails = $global:Results | Where-Object { $_.Category -like "D-*" -or $_.Category -eq "E-conn" }
+if ($fails) {
+    Write-Host "`n----- Failed Cases (需人工关注) -----" -ForegroundColor Red
+    $fails | ForEach-Object {
+        "  [{0}] {1} {2} {3}  HTTP={4}" -f $_.Category, $_.Group, $_.Name, $_.Url, $_.HTTP
+    } | Write-Host
+}
 
 # 写 JSON 摘要
 $json = "{`"pass`":$($global:Pass),`"fail`":$($global:Fail),`"total`":$total}"
