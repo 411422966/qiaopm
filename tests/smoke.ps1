@@ -3,7 +3,7 @@
 $ErrorActionPreference = "Continue"
 $BaseUrl = "http://localhost:8080"
 $LoginUser = "admin"
-$LoginPwd  = "123456"
+$LoginPwd  = "admin123456"
 
 $global:Token = ""
 $global:Pass = 0
@@ -335,5 +335,5 @@ $global:Results | Group-Object Category | ForEach-Object {
 
 # 写 JSON 摘要
 $json = "{`"pass`":$($global:Pass),`"fail`":$($global:Fail),`"total`":$total}"
-$json | Out-File -FilePath "d:\QiaoPM\tests\smoke-summary.json" -Encoding utf8 -Force
-$global:Results | ConvertTo-Json -Depth 3 | Out-File -FilePath "d:\QiaoPM\tests\smoke-results.json" -Encoding utf8 -Force
+$json | Out-File -FilePath (Join-Path $PSScriptRoot "smoke-summary.json") -Encoding utf8 -Force
+$global:Results | ConvertTo-Json -Depth 3 | Out-File -FilePath (Join-Path $PSScriptRoot "smoke-results.json") -Encoding utf8 -Force

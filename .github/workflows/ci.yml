@@ -170,10 +170,6 @@ jobs:
   # ==========================================================================
   integration:
     name: Integration Tests (API)
-    # I214 最终决断：暂时禁用。
-    # 该 job 长期失败，且失败原因与 I214（测试库隔离）无关，继续挂在主干上只制造红叉噪声。
-    # 恢复方式：删除本行，或改为 if: ${{ always() }} / 具体触发条件。
-    if: false
     runs-on: ubuntu-latest
     needs: [backend, frontend]
     services:
@@ -211,12 +207,8 @@ jobs:
           # test-init/*.sql 只建表 + 播种 sys_user/sys_tenant，
           # 不播种 sys_role / sys_user_role / sys_role_permission，
           # 导致 smoke.ps1 登录后所有 @RequirePermission 接口全部 403。
-          # 0) 对齐 admin 口令：test-init/03b_user.sql 里的 hash 对应 admin123456，
-          #    而 tests/smoke.ps1 硬编码 $LoginPwd = '123456'（生产 admin 同为 123456）。
-          #    不对齐则登录直接 401，smoke.ps1 会在 Step 0 exit 1。
-          mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -uroot -proot123 meiyetec_test -e "
-          UPDATE sys_user SET password = '\$2a\$10\$2hvRScbOxgVRMwnQGeiux.PVxNj0ghNKgHnQs8xjVx/AbvyMzlBC.'
-          WHERE username = 'admin';"
+          # admin 口令沿用 test-init/03b_user.sql 的种子（明文 admin123456），
+          # 与 tests/smoke.ps1 的 $LoginPwd 保持一致，无需在此改写。
           # 1) SUPER_ADMIN 角色（sys_role.role_code 唯一，INSERT IGNORE 幂等）
           mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -uroot -proot123 meiyetec_test -e "
           INSERT IGNORE INTO sys_role (tenant_id, role_code, role_name, description, status)
