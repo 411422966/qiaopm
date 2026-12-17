@@ -4,18 +4,25 @@
     I214 第 3 期 CI 守门 · 脚本 2：检查测试库 datasource 是否误指向业务库。
 
 .DESCRIPTION
-    读取 backend/src/test/resources/application.yml，抽取 spring.datasource.url。
+    两段检查：
 
-    判定为「指向业务库」的条件（同时满足）：
-      - url 中出现 `3307/meiyetec` 或 `localhost:3307`
-      - 且 url 中不出现 `meiyetec_test`
+    [1] 配置层：读取 backend/src/test/resources/application.yml，抽取 spring.datasource.url。
+        判定为「指向业务库」的条件（同时满足）：
+          - url 中出现 `3307/meiyetec` 或 `localhost:3307`
+          - 且 url 中不出现 `meiyetec_test`
 
-    （业务库 = meiyetec@3307；测试库 = meiyetec_test@3309）
+        （业务库 = meiyetec@3307；测试库 = meiyetec_test@3309）
 
-    退出码：指向业务库 → 1（CI 红）；否则 → 0。
+    [2] 源码层：递归扫描 backend/src/test/java/**/*.java，命中以下任一即失败
+          - localhost:3307
+          - 3307/meiyetec
+          - root123456（业务库超级用户口令）
+          - table_schema = 'meiyetec'（应改用 DATABASE()）
+
+    退出码：任一检查失败 → 1（CI 红）；否则 → 0。
 
 .NOTES
-    PowerShell 7 语法（pwsh）。
+    兼容 Windows PowerShell 5.1 与 PowerShell 7。
     用途：CI PR 必跑守门；防止测试连回业务库写数据（I214 核心问题）。
     失败处理：CI job 直接红，本地执行可打印实际 url 定位。
 #>
@@ -89,6 +96,53 @@ if ($isBusiness -and -not $isTest) {
     exit 1
 }
 
-Write-Host "[OK] check-test-datasource: 未指向业务库" -ForegroundColor Green
+Write-Host "[OK] check-test-datasource: yml 未指向业务库" -ForegroundColor Green
 Write-Host "  url : $datasourceUrl" -ForegroundColor DarkGray
+
+# ---------- [2] 源码层扫描：backend/src/test/java/**/*.java ----------
+$JavaRoot = Join-Path $ProjectRoot 'backend/src/test/java'
+
+if (-not (Test-Path $JavaRoot)) {
+    Write-Host "[FAIL] check-test-datasource: 找不到测试源码目录 $JavaRoot" -ForegroundColor Red
+    exit 1
+}
+
+# 注意：PowerShell 单引号字符串内的单引号需写成两个单引号
+$forbiddenPatterns = @(
+    'localhost:3307',
+    '3307/meiyetec',
+    'root123456',
+    'table_schema\s*=\s*[''"]meiyetec[''"]'
+)
+
+$javaHits = @()
+$javaFiles = Get-ChildItem -Path $JavaRoot -Recurse -Filter *.java -File
+foreach ($pattern in $forbiddenPatterns) {
+    $found = $javaFiles | Select-String -Pattern $pattern -ErrorAction SilentlyContinue
+    if ($null -ne $found) {
+        foreach ($m in $found) {
+            $lineText = $m.Line.Trim()
+            if ($lineText.Length -gt 160) { $lineText = $lineText.Substring(0, 160) + '...' }
+            $javaHits += [pscustomobject]@{
+                File    = $m.Path
+                Line    = $m.LineNumber
+                Pattern = $pattern
+                Text    = $lineText
+            }
+        }
+    }
+}
+
+if ($javaHits.Count -gt 0) {
+    Write-Host "[FAIL] check-test-datasource: src/test/java 中存在硬编码业务库地址 / 凭据 / schema 字面量" -ForegroundColor Red
+    Write-Host "  期望: 使用 SPRING_DATASOURCE_* 环境变量（兜底 meiyetec_test@3309 / mt），schema 用 DATABASE()" -ForegroundColor Red
+    foreach ($h in ($javaHits | Sort-Object File, Line)) {
+        Write-Host ("  {0}:{1}: {2}" -f $h.File, $h.Line, $h.Text) -ForegroundColor Red
+        Write-Host ("      命中模式: {0}" -f $h.Pattern) -ForegroundColor DarkGray
+    }
+    Write-Host ("  共 {0} 处命中" -f $javaHits.Count) -ForegroundColor Red
+    exit 1
+}
+
+Write-Host "[OK] check-test-datasource: src/test/java 无硬编码业务库地址 / 凭据 / schema 字面量" -ForegroundColor Green
 exit 0

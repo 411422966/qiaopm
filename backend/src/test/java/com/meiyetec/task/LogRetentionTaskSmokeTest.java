@@ -80,7 +80,7 @@ class LogRetentionTaskSmokeTest {
     void sys_config_has_expected_columns() {
         Integer colCount = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM information_schema.columns " +
-                "WHERE table_schema = 'meiyetec' AND table_name = 'sys_config'",
+                "WHERE table_schema = DATABASE() AND table_name = 'sys_config'",
                 Integer.class);
         assertNotNull(colCount);
         assertEquals(8, colCount.intValue(),

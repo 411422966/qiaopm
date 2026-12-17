@@ -140,7 +140,7 @@ class CompModulesPresenceTest {
     private boolean tableExists(String tableName) {
         try {
             Integer cnt = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'meiyetec' AND table_name = ?",
+                "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?",
                 Integer.class, tableName);
             return cnt != null && cnt > 0;
         } catch (Exception e) {
@@ -150,8 +150,15 @@ class CompModulesPresenceTest {
 
     private org.springframework.jdbc.core.JdbcTemplate jdbc = new org.springframework.jdbc.core.JdbcTemplate(
             new org.springframework.jdbc.datasource.DriverManagerDataSource(
-                    "jdbc:mysql://localhost:3307/meiyetec?useUnicode=true&characterEncoding=utf-8",
-                    "root", "root123456"));
+                    envOrDefault("SPRING_DATASOURCE_URL",
+                            "jdbc:mysql://localhost:3309/meiyetec_test?useUnicode=true&characterEncoding=utf-8"),
+                    envOrDefault("SPRING_DATASOURCE_USERNAME", "mt"),
+                    envOrDefault("SPRING_DATASOURCE_PASSWORD", "mt123456")));
+
+    private static String envOrDefault(String key, String fallback) {
+        String v = System.getenv(key);
+        return (v == null || v.trim().isEmpty()) ? fallback : v.trim();
+    }
 
     private boolean hasField(Class<?> c, String name) {
         for (Field f : c.getDeclaredFields()) if (f.getName().equals(name)) return true;

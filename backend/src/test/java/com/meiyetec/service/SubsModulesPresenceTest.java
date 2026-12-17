@@ -120,7 +120,7 @@ class SubsModulesPresenceTest {
         assertEquals(true, tableExists("subscription_plan"));
         Integer colCount = jdbc.queryForObject(
             "SELECT COUNT(*) FROM information_schema.columns " +
-            "WHERE table_schema = 'meiyetec' AND table_name = 'subscription_plan'",
+            "WHERE table_schema = DATABASE() AND table_name = 'subscription_plan'",
             Integer.class);
         // SubscriptionPlan: id, tenant_id, plan_code, plan_name, plan_type, price,
         //   billing_cycle_days, trial_days, service_count, included_services,
@@ -134,7 +134,7 @@ class SubsModulesPresenceTest {
         assertEquals(true, tableExists("subscription_billing"));
         Integer colCount = jdbc.queryForObject(
             "SELECT COUNT(*) FROM information_schema.columns " +
-            "WHERE table_schema = 'meiyetec' AND table_name = 'subscription_billing'",
+            "WHERE table_schema = DATABASE() AND table_name = 'subscription_billing'",
             Integer.class);
         // SubscriptionBilling: id, tenant_id, sub_member_id, member_id, plan_id, billing_date,
         //   amount, payment_method, payment_status, bill_no, transaction_id, error_message,
@@ -147,7 +147,7 @@ class SubsModulesPresenceTest {
         assertEquals(true, tableExists("member_day_execution"));
         Integer colCount = jdbc.queryForObject(
             "SELECT COUNT(*) FROM information_schema.columns " +
-            "WHERE table_schema = 'meiyetec' AND table_name = 'member_day_execution'",
+            "WHERE table_schema = DATABASE() AND table_name = 'member_day_execution'",
             Integer.class);
         // MemberDayExecution: id, tenant_id, config_id, member_id, member_name, member_phone,
         //   trigger_reason, trigger_date, channel, discount_amount, gift_amount, gift_points,
@@ -158,7 +158,7 @@ class SubsModulesPresenceTest {
     private boolean tableExists(String tableName) {
         try {
             Integer cnt = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'meiyetec' AND table_name = ?",
+                "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?",
                 Integer.class, tableName);
             return cnt != null && cnt > 0;
         } catch (Exception e) {
@@ -168,8 +168,15 @@ class SubsModulesPresenceTest {
 
     private org.springframework.jdbc.core.JdbcTemplate jdbc = new org.springframework.jdbc.core.JdbcTemplate(
             new org.springframework.jdbc.datasource.DriverManagerDataSource(
-                    "jdbc:mysql://localhost:3307/meiyetec?useUnicode=true&characterEncoding=utf-8",
-                    "root", "root123456"));
+                    envOrDefault("SPRING_DATASOURCE_URL",
+                            "jdbc:mysql://localhost:3309/meiyetec_test?useUnicode=true&characterEncoding=utf-8"),
+                    envOrDefault("SPRING_DATASOURCE_USERNAME", "mt"),
+                    envOrDefault("SPRING_DATASOURCE_PASSWORD", "mt123456")));
+
+    private static String envOrDefault(String key, String fallback) {
+        String v = System.getenv(key);
+        return (v == null || v.trim().isEmpty()) ? fallback : v.trim();
+    }
 
     private void assertHasMethod(Class<?> c, String name) {
         for (Method m : c.getDeclaredMethods()) {
