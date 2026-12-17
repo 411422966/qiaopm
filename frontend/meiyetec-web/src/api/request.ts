@@ -2,6 +2,7 @@ import axios from 'axios'
 import type { AxiosInstance, AxiosResponse, InternalAxiosRequestConfig } from 'axios'
 import { ElMessage } from 'element-plus'
 import router from '@/router'
+import { usePermissionStore } from '@/stores/permission'
 
 const request: AxiosInstance = axios.create({
   // 统一加 /api 前缀，便于 Vite dev server / Nginx 一条代理规则覆盖所有后端调用
@@ -16,13 +17,21 @@ const request: AxiosInstance = axios.create({
  * 并发收敛：所有 401 共用一个 refresh Promise。refresh 失败 → 清登录态跳登录页。
  */
 let _refreshPromise: Promise<string> | null = null
+let _refreshToken: string | null = null
+
+function staleSessionError() {
+  return Object.assign(new Error('请求所属的登录会话已失效，请重试'), {
+    staleSession: true
+  })
+}
 let _onRefreshFail: (() => void) | null = null
 
 export function setOnRefreshFail(fn: () => void) { _onRefreshFail = fn }
 
 async function refreshTokenOnce(oldToken: string): Promise<string> {
-  if (_refreshPromise) return _refreshPromise
-  _refreshPromise = (async () => {
+  if (_refreshPromise && _refreshToken === oldToken) return _refreshPromise
+  _refreshToken = oldToken
+  const pending = (async () => {
     // 直接走原生 fetch（不经过 request，否则会被同一个 401 拦截器再卡一次）
     const res = await fetch('/api/auth/refresh', {
       method: 'POST',
@@ -30,24 +39,30 @@ async function refreshTokenOnce(oldToken: string): Promise<string> {
     })
     if (!res.ok) throw new Error(`refresh HTTP ${res.status}`)
     const body = await res.json()
-    if (!body || body.code !== 200 || !body.data?.token) {
-      throw new Error('refresh: invalid payload')
+    if (!body || body.code !== 200 || typeof body.data?.token !== 'string' || !body.data.token.trim()) {
+      throw new Error(body?.message || 'refresh: invalid payload')
     }
-    const newToken = body.data.token as string
+    if (localStorage.getItem('token') !== oldToken) throw staleSessionError()
+    const newToken = body.data.token.trim()
     localStorage.setItem('token', newToken)
     return newToken
   })()
+  _refreshPromise = pending
   try {
-    return await _refreshPromise
+    return await pending
   } finally {
-    // 给下一个 401 重新发起 refresh 的机会
-    setTimeout(() => { _refreshPromise = null }, 0)
+    if (_refreshPromise === pending) {
+      _refreshPromise = null
+      _refreshToken = null
+    }
   }
 }
 
 request.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
     const token = localStorage.getItem('token')
+    // 记录实际发送请求时的会话，响应时不能用当前 Token 冒充原会话。
+    ;(config as any)._sessionToken = token
     if (token) {
       config.headers.Authorization = `Bearer ${token}`
     } else if (!config.url?.includes('/auth/login') && !config.url?.includes('/auth/refresh')) {
@@ -103,35 +118,41 @@ request.interceptors.response.use(
     const cfg: any = error.config || {}
     const silent = cfg?.silent
 
-    // AUTH-005：401 自动 refresh 一次
-    if (status === 401 && !cfg._authRetried && !cfg.url?.includes('/auth/refresh') && !cfg.url?.includes('/auth/login')) {
-      const oldToken = localStorage.getItem('token')
-      if (oldToken) {
+    if (status === 401) {
+      // 登录失败只属于这次凭证提交，不得注销已经存在的会话。
+      if (cfg.url?.includes('/auth/login')) {
+        if (!silent) ElMessage.error(error.response?.data?.message || '登录失败')
+        return Promise.reject(error)
+      }
+      const failedToken = cfg._sessionToken as string | null | undefined
+      if (!failedToken || localStorage.getItem('token') !== failedToken) {
+        // 旧 Token 的延迟响应只拒绝原请求，不能影响新会话。
+        return Promise.reject(staleSessionError())
+      }
+      if (!cfg._authRetried && !cfg.url?.includes('/auth/refresh')) {
         cfg._authRetried = true
         try {
-          await refreshTokenOnce(oldToken)
-          // 重发原请求（带新 token）
-          const newToken = localStorage.getItem('token')!
+          const newToken = await refreshTokenOnce(failedToken)
+          if (localStorage.getItem('token') !== newToken) throw staleSessionError()
           cfg.headers = cfg.headers || {}
           cfg.headers.Authorization = `Bearer ${newToken}`
           return request.request(cfg)
-        } catch {
-          // refresh 也失败 → 走原 401 踢回登录流程
-          if (_onRefreshFail) _onRefreshFail()
+        } catch (refreshError: any) {
+          if (refreshError?.staleSession || localStorage.getItem('token') !== failedToken) {
+            return Promise.reject(staleSessionError())
+          }
         }
       }
-    }
-
-    if (status === 401) {
-      // 401 强制回登录
+      // 仅当前会话可以失效；并发的后续 401 会被上面的比较拦住。
       localStorage.removeItem('token')
       localStorage.removeItem('user')
-      localStorage.removeItem('rbac.session.v1')
-      // 用 vue-router replace 跳转，避免 location.href 触发整页加载
-      // （整页加载时浏览器会把这次未完成的请求记为 "404/blocked"，对运维排障产生误导）
+      usePermissionStore().clear()
+      if (_onRefreshFail) _onRefreshFail()
+      ElMessage.error(error.response?.data?.message || '登录状态已失效，请重新登录')
+      error.authNotified = true
       if (router.currentRoute.value.path !== '/login') {
-        const next = encodeURIComponent(location.pathname + location.search)
-        router.replace({ path: '/login', query: { redirect: next } }).catch(() => {})
+        const redirect = router.currentRoute.value.fullPath
+        router.replace({ path: '/login', query: { redirect } }).catch(() => {})
       }
       return Promise.reject(error)
     }

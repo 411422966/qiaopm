@@ -203,7 +203,7 @@ const router = createRouter({
   routes
 })
 
-router.beforeEach(async (to, from, next) => {
+router.beforeEach(async (to) => {
   NProgress.start()
   document.title = (to.meta.title as string) || '美业SaaS系统'
 
@@ -212,28 +212,32 @@ router.beforeEach(async (to, from, next) => {
     // 未登录：把当前 URL 作为 redirect 参数带给登录页，登录后再跳回
     // 避免出现"页面要先发请求再被 401 拦截回登录"的体验问题（这时 DevTools 会把请求误显为 404）
     const redirect = to.fullPath !== '/login' ? to.fullPath : undefined
-    next({ path: '/login', query: redirect ? { redirect } : undefined })
     NProgress.done()
-    return
+    return { path: '/login', query: redirect ? { redirect } : undefined }
   }
 
   // 已登录状态：保证 permission store 已加载
-  if (token) {
+  if (token && to.meta.requiresAuth !== false) {
     const store = usePermissionStore()
-    if (!store.loaded) {
-      await store.refresh()
+    try {
+      if (!store.loaded) await store.refresh()
+      if (!localStorage.getItem('token') || !store.loaded) {
+        throw new Error('登录会话已失效')
+      }
+    } catch {
+      NProgress.done()
+      return { path: '/login', query: { redirect: to.fullPath }, replace: true }
     }
     const need = to.meta.permission as string | undefined
     // 兜底白名单：首页 / 登录 / 404 始终放行，避免死循环
     const safePath = to.path === '/dashboard' || to.path === '/login' || to.path.startsWith('/403') || to.path.startsWith('/404')
     if (need && !safePath && !store.hasPermission(need)) {
-      next({ path: '/403', query: { denied: need } })
       NProgress.done()
-      return
+      return { path: '/403', query: { denied: need } }
     }
   }
-  next()
   NProgress.done()
+  return true
 })
 
 export default router

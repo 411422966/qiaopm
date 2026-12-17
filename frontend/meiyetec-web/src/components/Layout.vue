@@ -50,7 +50,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   HomeFilled, User, Wallet, Document, Setting, Tickets, Calendar, Money,
@@ -66,8 +66,8 @@ import {
   Postcard, FirstAidKit, MagicStick, Monitor, AlarmClock, SetUp
 } from '@element-plus/icons-vue'
 import { usePermissionStore } from '@/stores/permission'
-import { rbacApi, type MenuNode } from '@/api/rbac'
-import { logout as apiLogout, getUserInfo } from '@/api/auth'
+import type { MenuNode } from '@/api/rbac'
+import { logout as apiLogout } from '@/api/auth'
 
 const route = useRoute()
 const router = useRouter()
@@ -322,16 +322,36 @@ const fallbackMenus: MenuItem[] = [
 
 const dynamicMenus = computed<MenuItem[]>(() => {
   if (!store.loaded || !store.menus?.length) return []
-  return (store.menus as MenuNode[]).map((n) => toMenuItem(n)).filter((x) => !!x) as MenuItem[]
+  const menus = (store.menus as MenuNode[]).map((n) => toMenuItem(n)).filter((x): x is MenuItem => !!x)
+  return filterRoutableMenus(menus)
 })
 
 const displayedMenus = computed<MenuItem[]>(() => {
-  // 优先使用后端动态菜单（store.menus），后端未返回时 fallback 兜底
-  if (store.loaded && dynamicMenus.value.length > 0) {
+  // 后端返回过菜单时保留过滤结果，避免全被过滤后重新显示兜底入口。
+  if (store.loaded && store.menus?.length) {
     return dynamicMenus.value
   }
-  return fallbackMenus
+  return filterRoutableMenus(fallbackMenus)
 })
+
+function filterRoutableMenus(menus: MenuItem[]): MenuItem[] {
+  // 精确比对有组件承接的路由，避免未知路径被 catch-all 判为有效入口。
+  const componentPaths = new Set(router.getRoutes()
+    .filter((record) => !record.redirect && Object.values(record.components || {}).some(Boolean))
+    .map((record) => record.path))
+
+  return menus.reduce<MenuItem[]>((visible, item) => {
+    if (item.children?.length) {
+      // 分组本身不必有页面，但至少要有一个可以访问的子菜单。
+      const children = item.children.filter((child) =>
+        componentPaths.has(resolvePath(item.path, child.path)))
+      if (children.length) visible.push({ ...item, children })
+    } else if (componentPaths.has(item.path)) {
+      visible.push(item)
+    }
+    return visible
+  }, [])
+}
 
 function toMenuItem(n: MenuNode): MenuItem | null {
   if (!n.path) return null
@@ -401,35 +421,6 @@ const handleLogout = async () => {
   router.push('/login')
 }
 
-onMounted(async () => {
-  // AUTH-003：拉取当前登录用户信息（真实后端 /auth/userinfo）
-  // 失败（如后端暂不可达）不阻塞布局显示；本字段仅用于右上角展示
-  try {
-    const res: any = await getUserInfo()
-    if (res?.data) {
-      localStorage.setItem('user', JSON.stringify({
-        id: res.data.id,
-        username: res.data.username,
-        realName: res.data.realName
-      }))
-    }
-  } catch {
-    // 静默忽略：登录响应已写 localStorage，UI 仍可读
-  }
-
-  if (!store.loaded) {
-    try {
-      const res: any = await rbacApi.permissions()
-      const data = res.data
-      store.session = data
-      store.permissions = data.permissions || []
-      store.menus = data.menus || []
-      store.loaded = true
-    } catch {
-      // 拦截器已处理 401
-    }
-  }
-})
 </script>
 
 <style scoped>

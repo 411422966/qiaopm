@@ -7,6 +7,7 @@ interface PermissionState {
   menus: MenuNode[]
   loaded: boolean
   loading: boolean
+  _sessionVersion: number
   _refreshPromise: Promise<void> | null
 }
 
@@ -35,6 +36,7 @@ type PermissionStore = {
   menus: MenuNode[]
   loaded: boolean
   loading: boolean
+  _sessionVersion: number
   _refreshPromise: Promise<void> | null
   hasPermission: (code: string) => boolean
   hasAny: (codes: string[]) => boolean
@@ -42,6 +44,7 @@ type PermissionStore = {
   setFromLogin: (loginData: any) => void
   refresh: (force?: boolean) => Promise<void>
   clear: () => void
+  _doRefresh: () => Promise<void>
 }
 
 export const usePermissionStore = defineStore('permission', {
@@ -49,12 +52,13 @@ export const usePermissionStore = defineStore('permission', {
     const cached = loadCache()
     return {
       session: cached,
-      // 从 cache 同步恢复 permissions，否则首次进入受守卫页面时 hasPermission 会返回 false，
-      // 守卫会 await refresh()，导致组件 import 与 onMounted 在权限判定前抢先触发
+      // 缓存可用于初始展示，受保护路由仍须等待 refresh 成功。
       permissions: cached?.permissions || [],
       menus: cached?.menus || [],
-      loaded: !!cached,
+      // 缓存只用于展示，不能替代本次会话验证。
+      loaded: false,
       loading: false,
+      _sessionVersion: 0,
       _refreshPromise: null
     }
   },
@@ -71,7 +75,10 @@ export const usePermissionStore = defineStore('permission', {
      * P0-4 关键：登录响应直接灌入，跳过额外 /auth/me/permissions 请求。
      * 登录成功后由 login.vue 调用此方法。
      */
-    setFromLogin(loginData: any) {
+    setFromLogin(this: PermissionStore, loginData: any) {
+      this._sessionVersion++
+      this.loading = false
+      this._refreshPromise = null
       const session: RbacSession = {
         userId: loginData.id,
         username: loginData.username,
@@ -89,46 +96,48 @@ export const usePermissionStore = defineStore('permission', {
       saveCache(session)
     },
 
-    async refresh(force = false) {
+    async refresh(this: PermissionStore, force = false) {
       // 已有并发请求进行中：复用同一个 Promise，等它完成即可
       if (this.loading && this._refreshPromise) {
         await this._refreshPromise
         return
       }
       if (this.loaded && !force) return
-      const p = this._doRefresh(force)
+      const p = this._doRefresh()
       this._refreshPromise = p
       try {
         await p
       } finally {
-        this._refreshPromise = null
+        if (this._refreshPromise === p) this._refreshPromise = null
       }
     },
-    async _doRefresh(force = false) {
+    async _doRefresh(this: PermissionStore) {
+      const version = this._sessionVersion
       this.loading = true
       try {
         const res: any = await rbacApi.permissions()
+        if (version !== this._sessionVersion) {
+          throw new Error('权限请求所属的登录会话已失效')
+        }
         const data: RbacSession = res.data
+        if (!data || !Array.isArray(data.permissions) || !Array.isArray(data.menus)) {
+          throw new Error('权限接口返回无效数据')
+        }
         this.session = data
-        this.permissions = data.permissions || []
-        this.menus = data.menus || []
+        this.permissions = data.permissions
+        this.menus = data.menus
         this.loaded = true
         saveCache(data)
       } catch (e) {
-        if (!this.session) {
-          const cached = loadCache()
-          if (cached) {
-            this.session = cached
-            this.permissions = cached.permissions || []
-            this.menus = cached.menus || []
-            this.loaded = true
-          }
-        }
+        if (version === this._sessionVersion) this.clear()
+        throw e
       } finally {
-        this.loading = false
+        if (version === this._sessionVersion) this.loading = false
       }
     },
-    clear() {
+    clear(this: PermissionStore) {
+      this._sessionVersion++
+      this.loading = false
       this.session = null
       this.permissions = []
       this.menus = []
@@ -137,4 +146,4 @@ export const usePermissionStore = defineStore('permission', {
       saveCache(null)
     }
   }
-}) as unknown as PermissionStore
+}) as unknown as (() => PermissionStore)
