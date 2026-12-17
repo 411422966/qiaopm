@@ -1,8 +1,8 @@
 # I214 — 测试直连业务库 `meiyetec` 无任何隔离：34 个测试类真实写库、仅 1 个用 `@Transactional`、部分清理条件可误删真实数据
 
-> **状态**：**Open（第 0 期 Q5 已修；第 1 期隔离验证已完成 2026-12-01；第 2 期 25 类迁移已完成 2026-12-05（23 绿 + 2 @Disabled）；第 3 期（CI 守门）已完成 2026-12-06）**
+> **状态**：**Resolved（第 0 期 Q5 已修；第 1 期隔离验证已完成 2026-12-01；第 2 期 25 类迁移已完成 2026-12-05（23 绿 + 2 @Disabled）；第 3 期（CI 守门）已完成 2026-12-06，见 §10）**
 > **严重度**：**P1**
-> **P1 理由**：`mvn test` 每次执行都会对 461 张表的业务库 `meiyetec` 产生**真实写操作**（实测全量跑测 1672 INSERT + 5022 UPDATE + 3 DELETE）；34 个测试文件含写库语句，仅 1 个用 `@Transactional` 可回滚；其中至少 2 处清理条件可命中**真实业务数据**（Q5 已修，另有 I213 的 `sys_log` 已 `@Disabled`）。这是 I193 类脏数据持续增长的稳定来源，也是「`mvn test` 不能进 CI」的根本原因。
+> **P1 理由**：`mvn test` 每次执行都会对业务库 `meiyetec`（461 个对象 = 460 张表 + 1 个视图 `v_wallet_drift`，`information_schema.tables` 实测）产生**真实写操作**（实测全量跑测 1672 INSERT + 5022 UPDATE + 3 DELETE）；34 个测试文件含写库语句，仅 1 个用 `@Transactional` 可回滚；其中至少 2 处清理条件可命中**真实业务数据**（Q5 已修，另有 I213 的 `sys_log` 已 `@Disabled`）。这是 I193 类脏数据持续增长的稳定来源，也是「`mvn test` 不能进 CI」的根本原因。
 > **发现日期**：2026-11-29（I197 第 1 批 P3 过程中暴露数据漂移，本轮专项调查）
 > **登记人**：Cursor
 > **绑定基线**：HEAD `6e70156`（Q5 修复已落地）
@@ -92,7 +92,7 @@
 
 1. 空库无 `flyway_schema_history` → `FlywayAutoBaseliner` 探测 6 张 legacy 表均不存在 → 跳过 baseline；
 2. Flyway 会尝试 apply `V1__init_baseline.sql` → 该文件是 **GBK mojibake + UTF-8 BOM**，`COMMENT '...'` 内含未闭合引号 → SQL syntax error（I010 已知问题）；
-3. 即使侥幸成功，**只建 36 张表**，而 `meiyetec` 实有 **461 张表** —— 剩余 425 张来自 `db/sql/` 的 178 个脚本，**Flyway 无从创建**。
+3. 即使侥幸成功，**只建 36 张表**，而 `meiyetec` 实有 **461 个对象（460 张表 + 1 个视图）** —— 剩余 425 张来自 `db/sql/` 的 178 个脚本，**Flyway 无从创建**。
 
 → **隔离测试库必须靠 `mysqldump --no-data` 从现有库导结构**，不能靠重放 178 个脚本（顺序依赖 + 与当前库已漂移）。
 
@@ -103,7 +103,7 @@
 | compose services | `api` / `mysql` / `redis` / `web` 四个，**无测试库 service** |
 | mysql service | `image: mysql:8.0`，`container_name: meiyetec-mysql`，`MYSQL_DATABASE=meiyetec`，端口 `3307:3306`，数据卷 `qiaopm_mysql-data` |
 | init 脚本挂载 | `./backend/src/main/resources/db/sql:/docker-entrypoint-initdb.d:ro`（仅首次启动执行） |
-| 现有库 | `meiyetec`(**461 表**) / `audit_probe_i118`(15) / `audit_probe_i118_v2`(98) / `audit_probe_i118_b2`(**空**) / `t_probe_i118`(**空**) + 系统库 |
+| 现有库 | `meiyetec`(**461 个对象 = 460 表 + 1 视图**) / `audit_probe_i118`(15) / `audit_probe_i118_v2`(98) / `audit_probe_i118_b2`(**空**) / `t_probe_i118`(**空**) + 系统库 |
 | 有无现成 test 库 | **无**。`audit_probe_*` / `t_probe_*` 是历次审计探测残留，不是测试库，且与业务库**同实例同数据卷** |
 
 ---
@@ -145,7 +145,7 @@
 
 | 方案 | 做法 | 代价 | 结论 |
 |---|---|---|---|
-| **S1 独立 MySQL 容器 + 独立库** | 新增 compose service（`mysql-test`，3308，独立 volume），用 `mysqldump --no-data` 灌 461 表结构 + 最小种子，测试指向 `meiyetec_test` | 高（灌结构与种子是主要工作量） | ✅ **采用（简化版）** |
+| **S1 独立 MySQL 容器 + 独立库** | 新增 compose service（`mysql-test`，3308，独立 volume），用 `mysqldump --no-data` 灌 461 个对象（460 表 + 1 视图）结构 + 最小种子，测试指向 `meiyetec_test` | 高（灌结构与种子是主要工作量） | ✅ **采用（简化版）** |
 | S2 结构 dump + 每次重建 | 每次跑测前 drop/create + `mysqldump --no-data` 重建 | 中（需重建脚本） | 作为 S1 的**内部实现手段**（不是并列方案） |
 | S3 复用现库 + 事务回滚 | 给 34 个写库类加 `@Transactional` | 中高 | ❌ 并发测试（`Wallet*ConcurrencyTest` 等 3 个）事务回滚**无效**，无法根治 |
 | S4 只禁用破坏性用例 + 守门 | 全量 `@Disabled` 破坏性用例 + PR 守门 | 低 | ❌ 治标；正常写库类的残留污染仍在 |
@@ -281,7 +281,7 @@ docker stop meiyetec-mysql-test
 |---|---|---|---|
 | 1 | 隔离试点（新建 `meiyetec_test` + 导结构 + 选 1 类试点跑通） | ✅ 已完成（2026-12-01） | 见 §8 |
 | 2 | ~~33 个写库类迁移~~ **已完成**（第 2 期 25 类：23 绿 + 2 @Disabled） | 见 §9 |
-| 3 | CI 守门扫描 | ⬜ 未执行 | 待第 2 期收口后启动 |
+| 3 | CI 守门扫描 | ✅ 已完成（2026-12-06） | 三个守门脚本已接入 `.github/workflows/ci.yml` 的 `guard` job，见 §10 |
 
 ---
 

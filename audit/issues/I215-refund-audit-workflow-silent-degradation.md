@@ -59,7 +59,7 @@
 - 若指「退款审核通过」：改为统计 `audit_status='APPROVED' AND DATE(audit_time)=CURDATE()`
 - 若指「退款完成」：改为统计 `status='SUCCESS' AND DATE(update_time)=CURDATE()`
 
-## 缺陷 E：resolveInitialAuditStatus fallback 三档返回值全是 PENDING_STORE（P3）⬜ 未修
+## 缺陷 E：resolveInitialAuditStatus fallback 三档返回值全是 PENDING_STORE（P3）✅ 已修复（`12f17c6`）
 
 **现象**：resolveInitialAuditStatus 在「租户无规则」的 fallback 分支里，三档金额（>5000 / >500 / >0）**全部返回 AUDIT_STATUS_PENDING_STORE**，但注释写「需 3 级 / 需 2 级 / 需 1 级」。
 
