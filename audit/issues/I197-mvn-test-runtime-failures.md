@@ -110,8 +110,8 @@ I196 把「编译不过」修掉之后，**123 个测试文件 / 1552 个用例�
 
 | 失败测试 | 期望类 | 静态检索结果 |
 |---|---|---|
-| `AiModulesPresenceTest.ai_alias_controller_exposes_inventory_paths:27` | `com.meiyetec.controller.AiApiAliasController` | **NOT FOUND** |
-| `FiscalModulesPresenceTest.fiscal_004_recharge_audit_controller_and_service_present:46` | `com.meiyetec.controller.RechargeAuditController` | **NOT FOUND** |
+| `AiModulesPresenceTest.ai_alias_controller_exposes_inventory_paths:27` | `com.meiyetec.controller.AiApiAliasController` | **NOT FOUND**（2026-12-18 T-04 后复核，见 §2.6） |
+| `FiscalModulesPresenceTest.fiscal_004_recharge_audit_controller_and_service_present:46` | `com.meiyetec.controller.RechargeAuditController` | **NOT FOUND**（2026-12-18 T-04 后复核，见 §2.6） |
 | `IotControllersPresenceTest.iot_device_controller_exposes_link_endpoints:17` | `com.meiyetec.controller.IotDeviceController` | **NOT FOUND** |
 | `ReportControllersPresenceTest.report_caliber_controller_exists_and_exposes_endpoints:16` | `com.meiyetec.controller.ReportCaliberController` | **NOT FOUND** |
 | `ReportControllersPresenceTest.report_task_controller_exists_and_exposes_endpoints:26` | `com.meiyetec.controller.ReportTaskController` | **NOT FOUND** |
@@ -171,10 +171,32 @@ I196 把「编译不过」修掉之后，**123 个测试文件 / 1552 个用例�
 | `BookingCrossTenantStoreIsolationTest` | `JUnit @BeforeAll method 'void setupFixtures()' must be static unless the test class is annotated with @TestInstance(Lifecycle.PER_CLASS)` —— JUnit5 用法违规，**该类从未真正执行过** |
 | `BookingCreateConflictTest` | `sequentialDoubleBooking:211` / `differentTimeSlotsSameEmployee:243` → `员工冲突` 业务异常与预期不符（1 failure + 2 errors） |
 | `BookingRoomConflictTest` | `sequentialDoubleRoomBooking:208` / `differentRoomsSameTime:241` → 房间冲突判定与预期不符（1 failure + 2 errors） |
-| `SubsModulesPresenceTest.subs_001_subscription_service_and_endpoints:17` | `SubscriptionService` 是 `interface`，测试对 interface 断言 `@RestController` 必然失败 → `expected: not <null>` | **E（2026-11-28 从 A 类移入）** |
+| `SubsModulesPresenceTest.subs_001_subscription_service_and_endpoints:17` | `SubscriptionService` 是 `interface`，测试对 interface 断言 `@RestController` 必然失败 → `expected: not <null>` | **E（2026-11-28 从 A 类移入）**（2026-12-18 T-04 后复核，见 §2.6） |
 
 > 📌 **分类计数核对（60 项，2026-11-28）**：A 5 + B 15 + C 8 + **D 24** + E 8 = **60** ✅
 > （§2.4 标题已按 P3 实测同步为「24 个用例」；原「约 28 个用例」为旧口径。）
+
+### 2.6 T-04 数据源改造后复现的 3 项历史遗留失败（2026-12-18）
+
+> **性质**：这 3 项**不是新增失败**，是 §2.1 / §2.5 已登记项在 T-04（6 个 `*ModulesPresenceTest`
+> 由硬编码 `3307/meiyetec` 改为 `SPRING_DATASOURCE_*` + `DATABASE()`）之后被再次观测到。
+> **三项均与数据源无关**：失败发生在 `Class.forName(...)` 或注解断言阶段，早于任何 JDBC 调用。
+
+| 测试方法 | 报错摘要 | 根因判断 | 与数据源相关？ | 现有归属 |
+|---|---|---|---|---|
+| `AiModulesPresenceTest.ai_alias_controller_exposes_inventory_paths` | `ClassNotFoundException: com.meiyetec.controller.AiApiAliasController` | **类从未存在**（`backend/src/main/java` 无该类；`git log -S` 全历史仅文档命中）。功能已被拆分到 `GrayReleaseController` / `LtvChurnController` / `ChurnPredictionService` / `PricingExperimentService`，但测试断言的 12 个方法名（`churnTrain` / `abCreate` / `enhanceRecommend` 等）在**全仓无任何实现** | **否** | §2.1 A 类 |
+| `FiscalModulesPresenceTest.fiscal_004_recharge_audit_controller_and_service_present` | `ClassNotFoundException: com.meiyetec.controller.RechargeAuditController` | **Controller 从未存在**，但 Service 存在：`RechargeAuditService`（`@Service`，`applyRecharge/approve/reject/cancel/page/detail/logList/freezeAmount/unfreezeAmount` 齐全）。**`/recharge/audit/*` 无任何 Controller 映射**（全仓 grep `/recharge` 仅命中 `WalletController:80`、`DcepHardwareWalletController:70`）→ 属**真实产品缺口**（前端 `docs/BUSINESS-FEATURE-INVENTORY.md:1148` FISCAL-004 = PARTIAL） | **否** | §2.1 A 类 |
+| `SubsModulesPresenceTest.subs_001_subscription_service_and_endpoints` | `expected: not <null>`（断言 `@RestController` 注解） | **测试代码 bug**：`SubscriptionService` 是 `interface`（`SubscriptionService.java:21`），对 interface 断言 `@RestController` 必然失败；实际 HTTP 层是 `SubscriptionController`（`@RestController @RequestMapping("/subscription")`） | **否** | §2.5 E 类 |
+
+> 📌 **行号已漂移**：上表以**方法名**为准。文档旧记录的 `:27` / `:46` / `:17` 与当前代码
+> （方法声明分别位于 `AiModulesPresenceTest.java:26`、`FiscalModulesPresenceTest.java:45`、
+> `SubsModulesPresenceTest.java:15`）不再一致，后续引用建议只写方法名。
+
+> **修复方向（不改变分类）**：
+> - 前两项需产品/后端定性：若这些能力已迁到别的 Controller，应改测试断言指向真实类名；
+>   若确实未实现，应保留失败作为缺口信号，**不得删断言转绿**。
+> - `RechargeAuditController` 缺口最小：`RechargeAuditService` 已具备全部方法，只差一层 Controller。
+> - 第三项直接改测试：把 `@RestController` 断言移到 `SubscriptionController`。
 
 
 ---
