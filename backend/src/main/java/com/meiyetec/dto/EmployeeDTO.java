@@ -1,6 +1,7 @@
 package com.meiyetec.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -23,6 +24,7 @@ public class EmployeeDTO {
     private String avatarUrl;
     private String position;
     private String department;
+    @NotNull(message = "所属门店不能为空")
     private Long storeId;
     private LocalDate entryDate;
     private Integer status;
