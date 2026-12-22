@@ -60,7 +60,6 @@
       </el-tab-pane>
       <el-tab-pane label="地理编码测试" name="geocode">
         <el-form :inline="true">
-          <el-form-item label="门店ID"><el-input-number v-model="geoForm.storeId" /></el-form-item>
           <el-form-item label="地址"><el-input v-model="geoForm.address" style="width: 300px;" /></el-form-item>
           <el-button type="primary" @click="doGeocode">解析</el-button>
         </el-form>

@@ -289,8 +289,7 @@ const handleSimulate = async () => {
       serviceAmount: form.serviceAmount,
       customerType: form.customerType || undefined,
       memberLevel: form.memberLevel || undefined,
-      simulationDate: form.simulationDate,
-      storeId: form.storeId
+      simulationDate: form.simulationDate
     })
     result.value = res.data
     if (form.employeeId) {

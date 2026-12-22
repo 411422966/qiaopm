@@ -10,7 +10,7 @@ export const googleMapsApi = {
   getConfig: () => request.get('/google-maps/config'),
 
   // 门店标注
-  geocodeStore: (data: { storeId: number; address: string }) => request.post('/google-maps/geocode', data),
+  geocodeStore: (data: { address: string }) => request.post('/google-maps/geocode', data),
   listStores: () => request.get('/google-maps/stores'),
 
   // Place Details（EXT-22 计费接口）
