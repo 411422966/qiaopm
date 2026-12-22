@@ -208,6 +208,9 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
 import { Plus, User, Male, Female, CircleCheck, CircleClose, Sunny } from '@element-plus/icons-vue'
 import { employeeApi, storeApi } from '@/api/basic'
+import { usePermissionStore } from '@/stores/permission'
+
+const permissionStore = usePermissionStore()
 
 const tableData = ref<any[]>([])
 const total = ref(0)
@@ -223,13 +226,14 @@ const query = reactive({ pageNum: 1, pageSize: 10, keyword: '', status: undefine
 
 const form = reactive({
   id: null as number | null, employeeName: '', employeeCode: '', phone: '', password: '', gender: 1,
-  idCard: '', avatarUrl: '', position: '', department: '', storeId: 1,
+  idCard: '', avatarUrl: '', position: '', department: '', storeId: permissionStore.currentStoreId as number | undefined,
   entryDate: '', status: 1, salary: 0, commissionRate: 0
 })
 
 const rules: FormRules = {
   employeeName: [{ required: true, message: '请输入姓名', trigger: 'blur' }],
-  phone: [{ required: true, message: '请输入手机号', trigger: 'blur' }]
+  phone: [{ required: true, message: '请输入手机号', trigger: 'blur' }],
+  storeId: [{ required: true, message: '请选择门店', trigger: 'change' }]
 }
 
 const loadData = async () => {
@@ -247,7 +251,7 @@ const loadStats = async () => {
 }
 
 const loadStores = async () => {
-  const res: any = await storeApi.list()
+  const res: any = await storeApi.accessible()
   stores.value = res.data || []
 }
 
@@ -255,7 +259,7 @@ const resetQuery = () => { query.keyword = ''; query.status = undefined; query.s
 
 const handleAdd = () => {
   isEdit.value = false; dialogTitle.value = '新增员工'
-  Object.assign(form, { id: null, employeeName: '', employeeCode: '', phone: '', password: '', gender: 1, idCard: '', avatarUrl: '', position: '', department: '', storeId: stores.value[0]?.id || 1, entryDate: '', status: 1, salary: 0, commissionRate: 0 })
+  Object.assign(form, { id: null, employeeName: '', employeeCode: '', phone: '', password: '', gender: 1, idCard: '', avatarUrl: '', position: '', department: '', storeId: permissionStore.currentStoreId ?? stores.value[0]?.id ?? undefined, entryDate: '', status: 1, salary: 0, commissionRate: 0 })
   dialogVisible.value = true
 }
 
