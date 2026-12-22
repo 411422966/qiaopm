@@ -41,6 +41,7 @@ type PermissionStore = {
   hasPermission: (code: string) => boolean
   hasAny: (codes: string[]) => boolean
   hasAll: (codes: string[]) => boolean
+  currentStoreId: number | null
   setFromLogin: (loginData: any) => void
   refresh: (force?: boolean) => Promise<void>
   clear: () => void
@@ -68,7 +69,17 @@ export const usePermissionStore = defineStore('permission', {
       return state.permissions.includes(code) || state.permissions.includes('*')
     },
     hasAny: (state) => (codes: string[]) => codes.some((c) => state.permissions.includes(c)),
-    hasAll: (state) => (codes: string[]) => codes.every((c) => state.permissions.includes(c))
+    hasAll: (state) => (codes: string[]) => codes.every((c) => state.permissions.includes(c)),
+    /**
+     * 当前门店 id：仅当会话恰好有 1 个可访问门店时返回该门店。
+     * ALL 数据范围（storeIds 含 -1）或多门店账号没有唯一「当前门店」，返回 null，
+     * 由调用方提示用户显式选择门店，禁止回退到硬编码门店。
+     */
+    currentStoreId: (state): number | null => {
+      const ids = state.session?.storeIds ?? []
+      if (ids.length === 1 && ids[0] !== -1) return ids[0]
+      return null
+    }
   },
   actions: {
     /**
