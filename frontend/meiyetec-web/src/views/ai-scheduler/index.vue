@@ -9,7 +9,11 @@
     <el-tabs v-model="tab">
       <el-tab-pane label="客流预测" name="forecast">
         <el-form :inline="true">
-          <el-form-item label="门店ID"><el-input-number v-model="forecastForm.storeId" /></el-form-item>
+          <el-form-item label="门店">
+            <el-select v-model="forecastForm.storeId" placeholder="选择门店" style="width:160px">
+              <el-option v-for="s in stores" :key="s.id" :label="s.storeName" :value="s.id" />
+            </el-select>
+          </el-form-item>
           <el-form-item label="日期"><el-date-picker v-model="forecastForm.date" type="date" /></el-form-item>
           <el-button type="primary" @click="runForecast">预测</el-button>
         </el-form>
@@ -25,7 +29,11 @@
       </el-tab-pane>
       <el-tab-pane label="排班生成" name="schedule">
         <el-form :inline="true">
-          <el-form-item label="门店ID"><el-input-number v-model="genForm.storeId" /></el-form-item>
+          <el-form-item label="门店">
+            <el-select v-model="genForm.storeId" placeholder="选择门店" style="width:160px">
+              <el-option v-for="s in stores" :key="s.id" :label="s.storeName" :value="s.id" />
+            </el-select>
+          </el-form-item>
           <el-form-item label="周开始"><el-date-picker v-model="genForm.weekStart" type="date" /></el-form-item>
           <el-button type="success" @click="generate">生成排班</el-button>
         </el-form>
@@ -53,17 +61,24 @@
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { aiSchedulerApi } from '@/api/ai-scheduler'
+import { storeApi } from '@/api/basic'
+import { usePermissionStore } from '@/stores/permission'
+
+const permissionStore = usePermissionStore()
 
 const tab = ref('forecast')
 const forecast = ref<any[]>([])
 const schedules = ref<any[]>([])
 const staffLoad = ref<any>({ avgWorkload: 0, peakStaff: '', recommendation: '' })
-const forecastForm = ref({ storeId: 1, date: new Date() })
-const genForm = ref({ storeId: 1, weekStart: new Date() })
+const stores = ref<any[]>([])
+const defaultStoreId = () => permissionStore.currentStoreId ?? stores.value[0]?.id ?? undefined
+const forecastForm = ref<{ storeId?: number; date: Date }>({ storeId: defaultStoreId(), date: new Date() })
+const genForm = ref<{ storeId?: number; weekStart: Date }>({ storeId: defaultStoreId(), weekStart: new Date() })
 const totalExpected = computed(() => forecast.value.reduce((s, f) => s + f.expectedBookings, 0))
 const staffCount = computed(() => Math.min(5, Math.max(2, Math.round(totalExpected.value / 20 + 2))))
 
 async function runForecast() {
+  if (!forecastForm.value.storeId) { ElMessage.warning('请选择门店后重试'); return }
   const { data } = await aiSchedulerApi.forecastTraffic({
     storeId: forecastForm.value.storeId,
     date: forecastForm.value.date.toISOString().substring(0, 10)
@@ -72,6 +87,7 @@ async function runForecast() {
   ElMessage.success('已预测')
 }
 async function generate() {
+  if (!genForm.value.storeId) { ElMessage.warning('请选择门店后重试'); return }
   const { data } = await aiSchedulerApi.generateSchedule({
     storeId: genForm.value.storeId,
     weekStart: genForm.value.weekStart.toISOString().substring(0, 10)
@@ -88,7 +104,17 @@ async function loadStaffLoad() {
   staffLoad.value = data || {}
 }
 
-onMounted(() => { loadSchedules(); loadStaffLoad() })
+onMounted(async () => {
+  try {
+    const res: any = await storeApi.accessible()
+    stores.value = res.data || []
+  } catch (e) {
+    stores.value = []
+  }
+  forecastForm.value.storeId = defaultStoreId()
+  genForm.value.storeId = defaultStoreId()
+  loadSchedules(); loadStaffLoad()
+})
 </script>
 
 <style scoped>
