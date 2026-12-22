@@ -2,6 +2,8 @@ package com.meiyetec.controller;
 
 import com.meiyetec.annotation.SysOpLog;
 import com.meiyetec.entity.ResourceUtilization;
+import com.meiyetec.exception.BizCode;
+import com.meiyetec.security.DataScopeService;
 import com.meiyetec.service.ResourceUtilizationService;
 import com.meiyetec.util.Result;
 import lombok.RequiredArgsConstructor;
@@ -10,6 +12,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
 
@@ -26,6 +29,7 @@ import java.util.Map;
 public class ResourceUtilizationController {
 
     private final ResourceUtilizationService resourceUtilizationService;
+    private final DataScopeService dataScopeService;
 
     /** 列表查询 */
     @GetMapping("/list")
@@ -50,8 +54,19 @@ public class ResourceUtilizationController {
     /** 重算某日某门店利用率 */
     @PostMapping("/recalculate")
     public Result<Void> recalculate(@RequestBody Map<String, Object> params) {
-        Long storeId = ((Number) params.get("storeId")).longValue();
-        LocalDate date = LocalDate.parse((String) params.get("date"));
+        Object rawDate = params.get("date");
+        if (rawDate == null || rawDate.toString().isEmpty()) {
+            return Result.error(BizCode.BAD_REQUEST, "日期不能为空");
+        }
+        LocalDate date;
+        try {
+            date = LocalDate.parse(rawDate.toString());
+        } catch (DateTimeParseException e) {
+            return Result.error(BizCode.BAD_REQUEST, "日期格式应为 yyyy-MM-dd");
+        }
+        // 缺省不再静默取门店 1：按当前会话有效门店范围裁决（单店→本店，多店→400，越权→403）
+        Long storeId = dataScopeService.resolveWritableStoreId(
+                params.get("storeId") == null ? null : ((Number) params.get("storeId")).longValue());
         resourceUtilizationService.recalculate(storeId, date);
         return Result.success("重算完成", null);
     }
