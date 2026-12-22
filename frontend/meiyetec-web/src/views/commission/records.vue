@@ -14,13 +14,21 @@
       <el-input v-model="filter.keyword" placeholder="员工/订单/项目" clearable @keyup.enter="loadData" />
       <el-button type="primary" @click="loadData">查询</el-button>
       <el-button @click="openCalculate">补算订单</el-button>
-      <el-button type="success" @click="exportExcel">导出</el-button>
+      <el-tooltip content="后端接口尚未实现（I195），暂不可用" placement="top">
+        <span>
+          <el-button type="success" disabled @click="exportExcel">导出</el-button>
+        </span>
+      </el-tooltip>
     </el-card>
     <el-card>
       <div v-if="selectedRows.length" class="table-toolbar">
         <span>已选择 {{ selectedRows.length }} 条</span>
-        <el-button size="small" type="success" @click="batchSettle" :loading="batchLoading">批量结算</el-button>
-        <el-button size="small" type="info" @click="batchInvalidate" :loading="batchLoading">批量作废</el-button>
+        <el-tooltip content="后端接口尚未实现（I195），暂不可用" placement="top">
+          <span>
+            <el-button size="small" type="success" disabled @click="batchSettle" :loading="batchLoading">批量结算</el-button>
+            <el-button size="small" type="info" disabled @click="batchInvalidate" :loading="batchLoading">批量作废</el-button>
+          </span>
+        </el-tooltip>
         <el-button size="small" @click="selectedRows=[]">取消选择</el-button>
       </div>
       <el-table :data="rows" border stripe v-loading="loading" @selection-change="onSelectionChange">
