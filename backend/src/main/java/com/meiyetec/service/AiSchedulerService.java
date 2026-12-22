@@ -94,10 +94,13 @@ public class AiSchedulerService {
     public Result<Map<String, Object>> generate(@RequestBody Map<String, Object> body) {
         Long tenantId = TenantContextHolder.get().getTenantId();
         Long storeId = body.get("storeId") == null ? null : ((Number) body.get("storeId")).longValue();
+        if (storeId == null) return Result.error(BizCode.BAD_REQUEST, "storeId 必填");
         String weekStart = (String) body.getOrDefault("weekStart", LocalDateTime.now().toLocalDate().toString());
 
         // 简化：根据预测的预期订单量安排 2~3 名技师
-        List<Map<String, Object>> body1 = forecast(Map.of("storeId", storeId, "date", weekStart)).getData();
+        Result<List<Map<String, Object>>> forecastResult = forecast(Map.of("storeId", storeId, "date", weekStart));
+        List<Map<String, Object>> body1 = forecastResult.getData();
+        if (body1 == null) return Result.error(BizCode.BAD_REQUEST, "客流预测失败，无法生成排班");
         int totalExpected = body1.stream().mapToInt(m -> (int) m.get("expectedBookings")).sum();
 
         int staffCount = Math.min(5, Math.max(2, totalExpected / 20 + 2));
