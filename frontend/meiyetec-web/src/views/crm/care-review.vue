@@ -370,6 +370,9 @@ import { ref, reactive, computed, onMounted, watch } from 'vue'
 import http from '@/utils/http'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { newIdempotencyKey } from '@/utils/idempotency'
+import { usePermissionStore } from '@/stores/permission'
+
+const permissionStore = usePermissionStore()
 
 const stats = reactive<any>({
   total: 0, todayReviews: 0, lowRating: 0, replyRate: '0%',
@@ -556,7 +559,7 @@ const dialog = reactive({ visible: false, saving: false })
 const formRef = ref<any>()
 const form = reactive({
   sourceType: 'ORDER', sourceId: undefined as number | undefined,
-  sourceNo: '', storeId: 1,
+  sourceNo: '', storeId: permissionStore.currentStoreId ?? undefined,
   memberId: undefined as number | undefined,
   overallRating: 5,
   serviceRating: 0, skillRating: 0, environmentRating: 0, priceRating: 0,
@@ -571,7 +574,7 @@ const createRules = {
 function openCreate() { dialog.visible = true }
 function resetDialog() {
   Object.assign(form, {
-    sourceType: 'ORDER', sourceId: undefined, sourceNo: '', storeId: 1,
+    sourceType: 'ORDER', sourceId: undefined, sourceNo: '', storeId: permissionStore.currentStoreId ?? undefined,
     memberId: undefined, overallRating: 5,
     serviceRating: 0, skillRating: 0, environmentRating: 0, priceRating: 0,
     content: '', tags: '', operatorName: 'admin'
@@ -582,6 +585,9 @@ function resetDialog() {
 async function save() {
   formRef.value?.validate(async (valid: boolean) => {
     if (!valid) return
+    const storeId = permissionStore.currentStoreId
+    if (!storeId) { ElMessage.warning('请选择门店后重试'); return }
+    form.storeId = storeId
     dialog.saving = true
     try {
       const headers = { 'Idempotency-Key': newIdempotencyKey() }

@@ -195,6 +195,9 @@ import { ref, reactive, onMounted, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Check, Search } from '@element-plus/icons-vue'
 import { leaveApi, leaveTypeOptions, leaveStatusOptions } from '@/api/attendance'
+import { usePermissionStore } from '@/stores/permission'
+
+const permissionStore = usePermissionStore()
 
 const activeTab = ref('my')
 const tableData = ref<any[]>([])
@@ -307,6 +310,8 @@ const handleSubmit = async () => {
   if (!applyFormRef.value) return
   await applyFormRef.value.validate(async (valid: boolean) => {
     if (!valid) return
+    const storeId = permissionStore.currentStoreId
+    if (!storeId) { ElMessage.warning('请选择门店后重试'); return }
     try {
       await leaveApi.submit({
         employeeId: currentEmployeeId.value,
@@ -314,7 +319,7 @@ const handleSubmit = async () => {
         startDate: applyForm.startDate,
         endDate: applyForm.endDate,
         reason: applyForm.reason,
-        storeId: 1
+        storeId
       })
       ElMessage.success('请假申请已提交')
       applyDialogVisible.value = false

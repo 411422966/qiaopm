@@ -79,6 +79,9 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { User } from '@element-plus/icons-vue'
 import commissionApi from '@/api/commission'
 import { employeeApi } from '@/api/basic'
+import { usePermissionStore } from '@/stores/permission'
+
+const permissionStore = usePermissionStore()
 
 const currentMonth = () => new Date().toISOString().slice(0, 7)
 
@@ -131,9 +134,11 @@ async function reload() {
 }
 
 async function generate() {
+  const storeId = permissionStore.currentStoreId
+  if (!storeId) { ElMessage.warning('请选择门店后重试'); return }
   generating.value = true
   try {
-    const res: any = await commissionApi.generateSalary({ storeId: 1, salaryMonth: filter.value.salaryMonth })
+    const res: any = await commissionApi.generateSalary({ storeId, salaryMonth: filter.value.salaryMonth })
     ElMessage.success(`已生成 ${res.data?.length || 0} 名员工工资`)
     reload()
   } finally {

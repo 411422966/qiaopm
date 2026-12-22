@@ -254,6 +254,9 @@ import {
   levelEvaluationApi,
   evaluationStatusOptions
 } from '@/api/technician-level'
+import { usePermissionStore } from '@/stores/permission'
+
+const permissionStore = usePermissionStore()
 
 const tableData = ref<any[]>([])
 const levelList = ref<any[]>([])
@@ -333,10 +336,12 @@ const handleAutoConfirm = async () => {
     ElMessage.warning('请选择员工')
     return
   }
+  const storeId = permissionStore.currentStoreId
+  if (!storeId) { ElMessage.warning('请选择门店后重试'); return }
   try {
     await levelEvaluationApi.autoEvaluate(autoForm.employeeId!, {
       operatorName: autoForm.operatorName,
-      storeId: 1
+      storeId
     })
     ElMessage.success('评定完成')
     autoDialogVisible.value = false
@@ -358,13 +363,15 @@ const handleAdjustConfirm = async () => {
     ElMessage.warning('请完善信息')
     return
   }
+  const storeId = permissionStore.currentStoreId
+  if (!storeId) { ElMessage.warning('请选择门店后重试'); return }
   try {
     await levelEvaluationApi.adjustLevel({
       employeeId: adjustForm.employeeId!,
       toLevelId: adjustForm.toLevelId!,
       note: adjustForm.note,
       operatorName: '管理员',
-      storeId: 1
+      storeId
     })
     ElMessage.success('调整成功')
     adjustDialogVisible.value = false

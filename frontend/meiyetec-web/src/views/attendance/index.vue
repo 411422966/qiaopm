@@ -146,6 +146,9 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Timer, Clock, Warning, Calendar, Position } from '@element-plus/icons-vue'
 import { attendanceApi } from '@/api/attendance'
+import { usePermissionStore } from '@/stores/permission'
+
+const permissionStore = usePermissionStore()
 
 const currentDate = ref(new Date().toISOString().slice(0, 10))
 const currentTime = ref('')
@@ -236,13 +239,15 @@ const loadStats = async () => {
 }
 
 const handleCheckIn = async () => {
+  const storeId = permissionStore.currentStoreId
+  if (!storeId) { ElMessage.warning('请选择门店后重试'); return }
   checkinLoading.value = true
   try {
     await attendanceApi.checkIn({
       employeeId: currentEmployeeId.value,
       method: 'app',
       location: '门店位置',
-      storeId: 1
+      storeId
     })
     ElMessage.success('上班打卡成功')
     loadTodayStatus()
