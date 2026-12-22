@@ -17,6 +17,7 @@ import com.meiyetec.mapper.MktPointsRuleMapper;
 import com.meiyetec.mapper.PosOrderItemMapper;
 import com.meiyetec.mapper.PosOrderMapper;
 import com.meiyetec.mapper.PosPaymentMapper;
+import com.meiyetec.mapper.StoreMapper;
 import com.meiyetec.service.CommissionCalculationService;
 import com.meiyetec.service.IdempotencyService;
 import com.meiyetec.service.InventoryConsumptionService;
@@ -87,6 +88,8 @@ public class PosController {
 
     @Autowired
     private org.springframework.jdbc.core.JdbcTemplate jdbc;
+    @Autowired
+    private StoreMapper storeMapper;
     private final NamedParameterJdbcTemplate namedJdbc;
     private final ApplicationEventPublisher eventPublisher;
 
@@ -129,12 +132,23 @@ public class PosController {
         // 验证会员
         Member member = memberService.getById(dto.getMemberId());
         if (member == null) return Result.error(BizCode.NOT_FOUND, "会员不存在");
+        // T-11：会员必须属于当前租户（旧数据 tenantId 为空时放行）
+        if (member.getTenantId() != null && !tenantId.equals(member.getTenantId()))
+            return Result.error(BizCode.FORBIDDEN, "会员不属于当前租户");
+
+        // T-11：门店优先取入参，其次取当前会话；禁止静默回退到固定门店
+        Long storeId = dto.getStoreId() != null
+                ? dto.getStoreId() : TenantContextHolder.getStoreIdOrNull();
+        if (storeId == null) return Result.error(BizCode.BAD_REQUEST, "门店不能为空");
+        Store store = storeMapper.selectById(storeId);
+        if (store == null || !tenantId.equals(store.getTenantId()))
+            return Result.error(BizCode.FORBIDDEN, "门店不存在或不属于当前租户");
 
         // 创建订单
         PosOrder order = new PosOrder();
         order.setTenantId(tenantId);
         order.setOrderNo(generateOrderNo());
-        order.setStoreId(dto.getStoreId() == null ? 1L : dto.getStoreId());
+        order.setStoreId(storeId);
         order.setMemberId(member.getId());
         order.setMemberName(member.getName());
         order.setMemberPhone(member.getPhone());

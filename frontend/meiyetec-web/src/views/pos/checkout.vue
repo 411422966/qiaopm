@@ -635,7 +635,6 @@ const saveDraft = async () => {
   }
   try {
     const payload = {
-      storeId: 1,
       memberId: member.value.id,
       remark: remark.value,
       items: items.value.map(i => ({
