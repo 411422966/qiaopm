@@ -563,7 +563,7 @@ const form = reactive({
   memberId: undefined as number | undefined,
   overallRating: 5,
   serviceRating: 0, skillRating: 0, environmentRating: 0, priceRating: 0,
-  content: '', tags: '', operatorName: 'admin'
+  content: '', tags: ''
 })
 const tagList = ref<string[]>([])
 watch(tagList, (v) => { form.tags = v.join(',') }, { deep: true })
@@ -577,7 +577,7 @@ function resetDialog() {
     sourceType: 'ORDER', sourceId: undefined, sourceNo: '', storeId: permissionStore.currentStoreId ?? undefined,
     memberId: undefined, overallRating: 5,
     serviceRating: 0, skillRating: 0, environmentRating: 0, priceRating: 0,
-    content: '', tags: '', operatorName: 'admin'
+    content: '', tags: ''
   })
   tagList.value = []
   formRef.value?.clearValidate()
