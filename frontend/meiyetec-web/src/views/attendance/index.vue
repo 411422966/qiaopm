@@ -221,7 +221,6 @@ const loadStats = async () => {
     const startDate = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10)
     const endDate = now.toISOString().slice(0, 10)
     const res: any = await attendanceApi.statistics({
-      storeId: 1,
       startDate,
       endDate
     })

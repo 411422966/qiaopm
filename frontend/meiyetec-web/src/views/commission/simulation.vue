@@ -220,8 +220,7 @@ const form = reactive({
   serviceAmount: 1000,
   customerType: '',
   memberLevel: '',
-  simulationDate: new Date().toISOString().slice(0, 10),
-  storeId: 1
+  simulationDate: new Date().toISOString().slice(0, 10)
 })
 
 const result = ref<any>(null)

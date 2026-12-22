@@ -97,7 +97,7 @@ function queryOne(row: any) {
 
 async function runQuery() {
   if (!queryDialog.caliber) return
-  const params: any = { storeId: 1 }
+  const params: any = {}
   if (queryPeriod.value && queryPeriod.value.length === 2) {
     params.startDate = queryPeriod.value[0]
     params.endDate = queryPeriod.value[1]

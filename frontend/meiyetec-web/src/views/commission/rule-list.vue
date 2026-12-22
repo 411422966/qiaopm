@@ -115,8 +115,7 @@ const doSimulate = async () => {
   try {
     const res: any = await commissionRuleApi.simulate({
       serviceId: currentRule.value.targetId || undefined,
-      serviceAmount: simulateForm.amount,
-      storeId: 1
+      serviceAmount: simulateForm.amount
     })
     simulateResult.value = res.data
   } catch (e) {
