@@ -153,7 +153,6 @@ async function submitExport(code: string, name: string) {
       storeId: filter.storeId,
       startDate: period.value?.[0] || null,
       endDate: period.value?.[1] || null,
-      operatorName: 'admin',
       idempotencyKey: newIdempotencyKey()
     })
     taskDialog.task = r.data

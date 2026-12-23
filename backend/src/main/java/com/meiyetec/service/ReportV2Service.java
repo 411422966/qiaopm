@@ -336,7 +336,9 @@ public class ReportV2Service {
         t.setStatus(1);
         t.setProgress(0);
         t.setIdempotencyKey(idempotencyKey);
-        t.setOperatorName((String) body.getOrDefault("operatorName", "admin"));
+        String opName = body.get("operatorName") == null ? null : body.get("operatorName").toString();
+        if (opName == null || opName.isBlank()) opName = TenantContextHolder.get().getUsername();
+        t.setOperatorName(opName == null ? "system" : opName);
         taskMapper.insert(t);
 
         // 提交异步执行
