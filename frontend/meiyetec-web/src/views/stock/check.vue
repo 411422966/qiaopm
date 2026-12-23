@@ -276,8 +276,11 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Box } from '@element-plus/icons-vue'
 import stockApi from '@/api/stock'
 import { storeApi } from '@/api/basic'
+import { usePermissionStore } from '@/stores/permission'
 import CheckCreateWizard from './CheckCreateWizard.vue'
 import DualVerifyDialog from './components/DualVerifyDialog.vue'
+
+const permissionStore = usePermissionStore()
 
 const CHECK_STATUS_LABEL: Record<number, string> = { 0: '草稿', 1: '进行中', 2: '已完成', 3: '已作废' }
 const CHECK_STATUS_TAG: Record<number, string> = { 0: 'info', 1: 'warning', 2: 'success', 3: 'danger' }
@@ -405,10 +408,10 @@ const confirmCheck = async (row: any) => {
     '确认调整', { type: 'warning' }
   )
   try {
-    const me = JSON.parse(localStorage.getItem('user') || '{}')
+    const me = permissionStore.session
     await stockApi.checkConfirm(row.id, {
-      confirmedBy: me.id || 1,
-      confirmedByName: me.name || me.realName || 'admin'
+      confirmedBy: me?.userId,
+      confirmedByName: me?.username
     })
     ElMessage.success('调整成功')
     loadData()

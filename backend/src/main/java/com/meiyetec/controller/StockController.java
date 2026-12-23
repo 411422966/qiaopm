@@ -980,9 +980,13 @@ public class StockController {
         }
         // 状态机：从草稿(1) → 已完成(2)
         Long confirmedBy = body != null && body.get("confirmedBy") != null
-                ? ((Number) body.get("confirmedBy")).longValue() : 1L;
-        String confirmedByName = body != null && body.get("confirmedByName") != null
-                ? body.get("confirmedByName").toString() : "admin";
+                ? ((Number) body.get("confirmedBy")).longValue() : TenantContextHolder.get().getUserId();
+        if (confirmedBy == null) confirmedBy = 1L;
+        String confirmedByName = body == null || body.get("confirmedByName") == null
+                || body.get("confirmedByName").toString().isBlank()
+                ? TenantContextHolder.get().getUsername()
+                : body.get("confirmedByName").toString();
+        if (confirmedByName == null) confirmedByName = "system";
         check.setStatus(2);
         check.setConfirmedBy(confirmedBy);
         check.setConfirmedByName(confirmedByName);
