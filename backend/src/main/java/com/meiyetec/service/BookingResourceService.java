@@ -359,7 +359,9 @@ public class BookingResourceService {
         if (body.get("preferredTimeTo") != null) w.setPreferredTimeTo(LocalTime.parse(body.get("preferredTimeTo").toString()));
         w.setPriority(body.get("priority") == null ? 0 : ((Number) body.get("priority")).intValue());
         w.setStatus(1);
-        w.setOperatorName((String) body.getOrDefault("operatorName", "admin"));
+        String opName = body.get("operatorName") == null ? null : body.get("operatorName").toString();
+        if (opName == null || opName.isBlank()) opName = com.meiyetec.security.TenantContextHolder.get().getUsername();
+        w.setOperatorName(opName == null ? "system" : opName);
         w.setTenantId(com.meiyetec.security.TenantContextHolder.get().getTenantId());
         if (body.get("storeId") != null) w.setStoreId(((Number) body.get("storeId")).longValue()); else w.setStoreId(1L);
         w.setRemark((String) body.get("remark"));
@@ -492,6 +494,9 @@ public class BookingResourceService {
         }
 
         Long storeIdArg = storeId == null ? 0L : storeId;
+        String opName = body.get("operatorName") == null ? null : body.get("operatorName").toString();
+        if (opName == null || opName.isBlank()) opName = com.meiyetec.security.TenantContextHolder.get().getUsername();
+        String operatorName = opName == null ? "system" : opName;
         // upsert
         Long exist = jdbc.queryForObject(
             "SELECT id FROM booking_waitlist_score_config " +
@@ -512,7 +517,7 @@ public class BookingResourceService {
                 body.getOrDefault("lockedMemberAction", "SKIP"),
                 body.getOrDefault("expiredAction", "SKIP"),
                 body.getOrDefault("enabled", 1),
-                body.getOrDefault("operatorName", "admin"));
+                operatorName);
         } else {
             StringBuilder sql = new StringBuilder(
                 "UPDATE booking_waitlist_score_config SET weight_preference=?, weight_value=?, " +

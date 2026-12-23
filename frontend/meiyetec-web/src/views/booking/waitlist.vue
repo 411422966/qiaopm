@@ -464,8 +464,7 @@ async function save() {
     const headers = { 'Idempotency-Key': newIdempotencyKey() }
     await http.post('/biz/booking/waitlist', {
       ...form,
-      serviceItemName: itm?.serviceName,
-      operatorName: 'admin'
+      serviceItemName: itm?.serviceName
     }, { headers })
     ElMessage.success('已添加')
     dialog.visible = false
