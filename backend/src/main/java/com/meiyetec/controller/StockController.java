@@ -496,7 +496,9 @@ public class StockController {
                 ? new BigDecimal(body.get("unitPrice").toString()) : product.getCostPrice();
         Long operatorId = body.get("operatorId") != null
                 ? ((Number) body.get("operatorId")).longValue() : 1L;
-        String operatorName = (String) body.getOrDefault("operatorName", "admin");
+        String operatorName = body.get("operatorName") == null ? null : body.get("operatorName").toString();
+        if (operatorName == null || operatorName.isBlank()) operatorName = TenantContextHolder.get().getUsername();
+        if (operatorName == null) operatorName = "system";
         String remark = (String) body.get("remark");
 
         StockInventory inv = inventoryMapper.selectOne(new LambdaQueryWrapper<StockInventory>()
@@ -582,7 +584,9 @@ public class StockController {
         Long orderId = body.get("orderId") != null ? ((Number) body.get("orderId")).longValue() : null;
         Long operatorId = body.get("operatorId") != null
                 ? ((Number) body.get("operatorId")).longValue() : 1L;
-        String operatorName = (String) body.getOrDefault("operatorName", "admin");
+        String operatorName = body.get("operatorName") == null ? null : body.get("operatorName").toString();
+        if (operatorName == null || operatorName.isBlank()) operatorName = TenantContextHolder.get().getUsername();
+        if (operatorName == null) operatorName = "system";
         String remark = (String) body.get("remark");
 
         StockInventory inv;
@@ -675,7 +679,9 @@ public class StockController {
         Long storeId = ((Number) body.get("storeId")).longValue();
         Long operatorId = body.get("operatorId") != null
                 ? ((Number) body.get("operatorId")).longValue() : 1L;
-        String operatorName = (String) body.getOrDefault("operatorName", "admin");
+        String operatorName = body.get("operatorName") == null ? null : body.get("operatorName").toString();
+        if (operatorName == null || operatorName.isBlank()) operatorName = TenantContextHolder.get().getUsername();
+        if (operatorName == null) operatorName = "system";
         String remark = (String) body.get("remark");
         boolean confirm = Boolean.TRUE.equals(body.get("confirm"));
 

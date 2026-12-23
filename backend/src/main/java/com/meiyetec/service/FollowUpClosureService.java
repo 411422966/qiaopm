@@ -80,7 +80,9 @@ public class FollowUpClosureService {
                 : ((Number) body.get("durationSeconds")).intValue());
         t.setOperatorId(body.get("operatorId") == null ? null
                 : ((Number) body.get("operatorId")).longValue());
-        t.setOperatorName((String) body.getOrDefault("operatorName", "admin"));
+        String touchOpName = body.get("operatorName") == null ? null : body.get("operatorName").toString();
+        if (touchOpName == null || touchOpName.isBlank()) touchOpName = TenantContextHolder.get().getUsername();
+        t.setOperatorName(touchOpName == null ? "system" : touchOpName);
         t.setRemark((String) body.get("remark"));
         t.setTouchedAt(LocalDateTime.now());
         if ("REPLIED".equals(t.getTouchStatus())) {
@@ -281,7 +283,8 @@ public class FollowUpClosureService {
 
         Long operatorId = body.get("operatorId") == null ? null
                 : ((Number) body.get("operatorId")).longValue();
-        String operatorName = (String) body.getOrDefault("operatorName", "admin");
+        String operatorName = body.get("operatorName") == null ? null : body.get("operatorName").toString();
+        if (operatorName == null || operatorName.isBlank()) operatorName = TenantContextHolder.get().getUsername();
         jdbc.update(
             "UPDATE crm_follow_up_task SET status = 2, started_at = NOW(), " +
             "       finished_at = NULL, result_type = NULL, result_note = NULL, " +

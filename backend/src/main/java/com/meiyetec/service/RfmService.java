@@ -353,7 +353,9 @@ public class RfmService {
         seg.setSourceType((String) body.getOrDefault("sourceType", "RULE"));
         seg.setSourceModelId(body.get("sourceModelId") == null ? null : ((Number) body.get("sourceModelId")).longValue());
         seg.setEnabled(body.get("enabled") == null ? 1 : ((Number) body.get("enabled")).intValue());
-        seg.setOperatorName((String) body.getOrDefault("operatorName", "admin"));
+        String segOpName = body.get("operatorName") == null ? null : body.get("operatorName").toString();
+        if (segOpName == null || segOpName.isBlank()) segOpName = TenantContextHolder.get().getUsername();
+        seg.setOperatorName(segOpName == null ? "system" : segOpName);
         segmentMapper.insert(seg);
         return Result.success("已创建", seg);
     }

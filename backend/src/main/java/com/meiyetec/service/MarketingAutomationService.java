@@ -183,7 +183,9 @@ public class MarketingAutomationService {
         t.setStatus(1);
         t.setMaxReachPerDay(body.get("maxReachPerDay") == null ? null : ((Number) body.get("maxReachPerDay")).intValue());
         t.setRemark((String) body.get("remark"));
-        t.setOperatorName((String) body.getOrDefault("operatorName", "admin"));
+        String opName = body.get("operatorName") == null ? null : body.get("operatorName").toString();
+        if (opName == null || opName.isBlank()) opName = TenantContextHolder.get().getUsername();
+        t.setOperatorName(opName == null ? "system" : opName);
         taskMapper.insert(t);
 
         // 解析人群（JSON 简化版：memberIds 数组 或 过滤条件）
@@ -437,7 +439,9 @@ public class MarketingAutomationService {
         j.setTriggerEvent((String) body.get("triggerEvent"));
         j.setTriggerFilter((String) body.get("triggerFilter"));
         j.setStatus(1);
-        j.setOperatorName((String) body.getOrDefault("operatorName", "admin"));
+        String opNameJ = body.get("operatorName") == null ? null : body.get("operatorName").toString();
+        if (opNameJ == null || opNameJ.isBlank()) opNameJ = TenantContextHolder.get().getUsername();
+        j.setOperatorName(opNameJ == null ? "system" : opNameJ);
         journeyMapper.insert(j);
         return Result.success("已创建", j);
     }

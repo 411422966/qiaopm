@@ -72,7 +72,9 @@ public class P1RemainingService {
                 : LocalDateTime.parse((String) body.get("planStartTime")));
         d.setPlanEndTime(body.get("planEndTime") == null ? null
                 : LocalDateTime.parse((String) body.get("planEndTime")));
-        d.setOperatorName((String) body.getOrDefault("operatorName", "admin"));
+        String dispOpName = body.get("operatorName") == null ? null : body.get("operatorName").toString();
+        if (dispOpName == null || dispOpName.isBlank()) dispOpName = TenantContextHolder.get().getUsername();
+        d.setOperatorName(dispOpName == null ? "system" : dispOpName);
         dispatchMapper.insert(d);
 
         // 解析目标门店

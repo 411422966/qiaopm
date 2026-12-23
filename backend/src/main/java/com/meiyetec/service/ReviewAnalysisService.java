@@ -358,7 +358,9 @@ public class ReviewAnalysisService {
         imp.setStatus(1);  // 待评估
         imp.setDeadline(body.get("deadline") == null ? null
                 : LocalDateTime.parse((String) body.get("deadline")));
-        imp.setOperatorName((String) body.getOrDefault("operatorName", "admin"));
+        String impOpName = body.get("operatorName") == null ? null : body.get("operatorName").toString();
+        if (impOpName == null || impOpName.isBlank()) impOpName = TenantContextHolder.get().getUsername();
+        imp.setOperatorName(impOpName == null ? "system" : impOpName);
         impMapper.insert(imp);
         writeLog(imp.getId(), tenantId, "CREATE", null, 1, "创建改进任务：" + imp.getTitle(),
                 null, imp.getOperatorName());
@@ -395,7 +397,8 @@ public class ReviewAnalysisService {
         }
         impMapper.updateById(imp);
 
-        String operatorName = (String) body.getOrDefault("operatorName", "admin");
+        String operatorName = body.get("operatorName") == null ? null : body.get("operatorName").toString();
+        if (operatorName == null || operatorName.isBlank()) operatorName = TenantContextHolder.get().getUsername();
         writeLog(id, tenantId, "TRANSIT", null, toStatus,
                 "状态流转：" + imp.getStatus() + " → " + toStatus, null, operatorName);
         return Result.success("已流转", null);

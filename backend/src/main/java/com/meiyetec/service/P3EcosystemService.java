@@ -330,7 +330,9 @@ public class P3EcosystemService {
         app.setScopes((String) body.getOrDefault("scopes", "member:read,booking:read"));
         app.setApprovedAt(LocalDateTime.now());
         app.setExpiresAt(LocalDateTime.now().plusYears(1));
-        app.setOperatorName((String) body.getOrDefault("operatorName", "admin"));
+        String appOpName = body.get("operatorName") == null ? null : body.get("operatorName").toString();
+        if (appOpName == null || appOpName.isBlank()) appOpName = TenantContextHolder.get().getUsername();
+        app.setOperatorName(appOpName == null ? "system" : appOpName);
         openAppMapper.insert(app);
 
         Map<String, Object> hint = new HashMap<>();
@@ -545,7 +547,9 @@ public class P3EcosystemService {
         cmd.setCommandCode(code);
         cmd.setPayload(body.get("payload") == null ? null : body.get("payload").toString());
         cmd.setStatus("PENDING");
-        cmd.setOperatorName((String) body.getOrDefault("operatorName", "admin"));
+        String cmdOpName = body.get("operatorName") == null ? null : body.get("operatorName").toString();
+        if (cmdOpName == null || cmdOpName.isBlank()) cmdOpName = TenantContextHolder.get().getUsername();
+        cmd.setOperatorName(cmdOpName == null ? "system" : cmdOpName);
         iotDeviceCommandMapper.insert(cmd);
         // 模拟发送（生产替换为 mqtt / tcp / websocket 下发）
         jdbc.update(
