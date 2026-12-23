@@ -1,6 +1,6 @@
 # I216 — 前端多处硬编码 operatorName，覆盖后端本已正确的兜底
 
-> **状态**：**部分**（A + B 批完成；C 批待做；后端自身硬编码清单待清理）
+> **状态**：**Partial**（A/B/C-1/C-2 完成；C-3 待业务确认；后端自身硬编码清单待清理）
 > **严重度**：**P2**（不报错、不产生 500；但会把错误的人员姓名写入业务表，属于数据质量问题）
 > **发现日期**：2026-12-23（T-11 清理轮次中顺带发现）
 > **登记人**：Cursor
@@ -203,4 +203,18 @@ entity.setOperatorName(opName == null ? "system" : opName);
 - `localStorage` 直读（`stock/check.vue:411`）、手填输入（`technician/evaluation.vue:169`）。
 - §6.4 的后端自身硬编码清单（`VisualArchiveService`、`StockController`、`RfmService`、`OpenPlatformEnhanceService`、`ConsentAndDrugDeviceService` 等）尚未清理。
 - `operatorId` 硬编码（`member/index.vue:1500/1529/1562` 的 `operatorId: 1`、`care-suggestion.vue:506` 的 `operatorId: 1`、`BizTreatmentService:319` 的 `1L` 兜底）另立 issue。
+
+### 6.6 C 批进展（2026-12-23）
+
+| 批次 | 内容 | commit |
+|---|---|---|
+| C-1 | `stock/check.vue` + `StockController` | `4d8a4ac` |
+| C-2 | `material/expiry-tracking.vue` + `ExpiryController` | `4fe5955` |
+| C-3 | `technician/evaluation.vue:169` 手填输入 | 待业务确认，不阻塞 |
+
+**C-1 要点：** 前端不再直读 `localStorage.user`（该对象只有 `id` / `username` / `realName`，代码却读 `me.name`，恒为 `undefined`），改为 `permissionStore.session` 的 `userId` / `username`；后端 `StockController.confirmCheck` 的兜底由 `1L` / `"admin"` 改为当前登录用户（`confirmedBy` 保留 `1L` 最终兜底，因 `mainVerifierId` 依赖非空），空串也走兜底。
+
+**C-2 要点：** `ExpiryController.createHandle` 原先**完全没有兜底**（整个实体直接 insert），现补 `operatorName`（null / 空白 → 当前用户 → `"system"`）与 `operatorId`；前端空串改为 `undefined`，手填为空时不传该字段。
+
+**C-3（待决策）：** `technician/evaluation.vue:169` 的「操作人」手填框。数据层已由 B 批第 5 处修好（后端用 `isBlank()`，空串也会兜底），剩余为 UX 问题：手填是业务需要（代他人评定）还是历史遗留？三选一：A 保留但默认值为当前用户 / B 改为只读展示当前用户 / C 移除表单项。
 
