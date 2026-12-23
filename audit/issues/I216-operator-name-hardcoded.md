@@ -1,6 +1,6 @@
 # I216 — 前端多处硬编码 operatorName，覆盖后端本已正确的兜底
 
-> **状态**：**Partial**（A 批已修，其余待做）
+> **状态**：**部分**（A + B 批完成；C 批待做；后端自身硬编码清单待清理）
 > **严重度**：**P2**（不报错、不产生 500；但会把错误的人员姓名写入业务表，属于数据质量问题）
 > **发现日期**：2026-12-23（T-11 清理轮次中顺带发现）
 > **登记人**：Cursor
@@ -166,4 +166,41 @@ String operatorName = (String) body.getOrDefault("operatorName", "admin");
 | `ConsentAndDrugDeviceService` | 166 / 377 / 503 |
 
 > 备注：上表为静态 grep 得到的部分清单，非穷举；后端同类硬编码还有其他位置（如 `BookingResourceService:515`、`FiscalService:136`、`AiEnhanceService:260`），需在 B/C 批逐模块核对时补全。
+
+### 6.5 B 批完成（2026-12-23）
+
+> §6.2 的「尚未开始」已被本节取代。
+
+**B 批的修法（统一）：**
+
+```java
+// 改前：兜底值是字符串 'admin'（或干脆无兜底）
+String operatorName = (String) body.getOrDefault("operatorName", "admin");
+
+// 改后：null / 空白 → 当前登录用户；仍为 null → "system"
+String opName = body.get("operatorName") == null ? null : body.get("operatorName").toString();
+if (opName == null || opName.isBlank()) opName = TenantContextHolder.get().getUsername();
+entity.setOperatorName(opName == null ? "system" : opName);
+```
+
+原则：**先改后端兜底，再删前端硬编码**。只删前端会把 `'admin'` 从浏览器搬到服务器，数据仍然是错的。
+
+| # | 后端 | 前端 | commit |
+|---|---|---|---|
+| 1 | `BookingResourceService`（`createWaitlist` / `updateScoreConfig`） | `booking/waitlist.vue` | `6d9dd03` |
+| 2 | `CustomerCareService:89/222/478` | `crm/care-follow-task.vue:861/865` | `c3e5553` |
+| 3 | `BizTreatmentService:320` | `member/index.vue:1312`、`api/treatment.ts`（类型改可选） | `b7afee7` |
+| 4 | `ReportV2Service:339` | `report/dashboard.vue:156` | `291a721` |
+| 5 | `LevelEvaluationServiceImpl:101/135` | `technician/evaluation.vue:373` | `7d5cafb` |
+| 6 | `RefundAuditWorkflowService`（统一兜底：新增 `resolveActorName`，`writeLog` 内兜底 + 4 处 `setAuditorName`） | `pos/refund.vue:542/558/579`（3 处） | `4f80ee2` |
+| 7 | `CareSuggestionEngineServiceImpl:56` | `crm/care-suggestion.vue:507` | `ed400c2` |
+
+**B 批后 grep 断言：** 前端 `operatorName:` / `actorName:` 后不再有字符串字面量硬编码（剩余均为表格列展示、`row.operatorName` 回填、手输 `el-input`）。
+
+**仍未处理（留待 C 批或另立 issue）：**
+
+- C 批：空串 `''`（`material/expiry-tracking.vue:681/690/705`、`technician/evaluation.vue:284`）——`''` 不等于 `null`，后端 `== null` 判断不会触发兜底。
+- `localStorage` 直读（`stock/check.vue:411`）、手填输入（`technician/evaluation.vue:169`）。
+- §6.4 的后端自身硬编码清单（`VisualArchiveService`、`StockController`、`RfmService`、`OpenPlatformEnhanceService`、`ConsentAndDrugDeviceService` 等）尚未清理。
+- `operatorId` 硬编码（`member/index.vue:1500/1529/1562` 的 `operatorId: 1`、`care-suggestion.vue:506` 的 `operatorId: 1`、`BizTreatmentService:319` 的 `1L` 兜底）另立 issue。
 
