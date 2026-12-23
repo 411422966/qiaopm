@@ -1,0 +1,108 @@
+# I216 — 前端多处硬编码 operatorName，覆盖后端本已正确的兜底
+
+> **状态**：**Open（仅登记，不修）** —— 批量清理，独立 PR 或分批处理
+> **严重度**：**P2**（不报错、不产生 500；但会把错误的人员姓名写入业务表，属于数据质量问题）
+> **发现日期**：2026-12-23（T-11 清理轮次中顺带发现）
+> **登记人**：Cursor
+> **绑定基线**：HEAD `28acf4f`（`fix(crm): care-review 删除硬编码 operatorName: 'admin'，改为后端取真实登录用户兜底`）
+> **验证等级**：**静态 VERIFIED**（全仓 grep 前端赋值点 + 后端 Controller 逐条比对）；**运行期行为未实测**
+> **关联**：T-11（storeId 硬编码清理，同类问题）、I185（前后端契约漂移）
+
+---
+
+## 0. 一句话描述
+
+前端多个页面把 `operatorName` 硬编码为 `'admin'` / `'当前用户'` / `'管理员'` 等占位串，**发到后端后会覆盖后端本已正确的兜底逻辑**（后端在 `operatorName == null` 时会自动填入真实登录用户），导致业务表里记录的操作人是假的。
+
+---
+
+## 1. 事实核实
+
+### 1.1 后端兜底是正确且可靠的（以 CrmReviewController 为例）
+
+`backend/src/main/java/com/meiyetec/controller/CrmReviewController.java`：
+
+```java
+public Result<Map<String, Object>> create(@RequestBody CrmReview review) {
+    if (review.getTenantId() == null) review.setTenantId(tid());
+    if (review.getStatus() == null) review.setStatus(2);
+    if (review.getOperatorName() == null) review.setOperatorName(username());   // :196
+    reviewMapper.insert(review);
+```
+
+```java
+private String username() {                                                      // :39-42
+    String u = TenantContextHolder.get().getUsername();
+    return u != null ? u : "system";
+}
+```
+
+→ **前端只要不传该字段，后端就会写入真实登录用户名**；前端传了任何值（包括 `'admin'`），后端都会原样采用，不再纠正。
+
+### 1.2 已知硬编码位置清单
+
+| 文件 | 行 | 硬编码值 | 备注 |
+|---|---|---|---|
+| `crm/care-review.vue` | 566 / 580 | `'admin'` | ✅ **已修**（`28acf4f`） |
+| `crm/care-review-tpl.vue` | 371 / 379 | `'admin'` | 表单初始值 / 重置值 |
+| `crm/care-review-tpl.vue` | 390 | `row.operatorName \|\| 'admin'` | 编辑回填兜底 |
+| `crm/care-follow-task.vue` | 861 / 865 | `'admin'` | 表单初始值 / 重置值 |
+| `booking/waitlist.vue` | 468 | `'admin'` | |
+| `member/index.vue` | 1312 | `'admin'` | |
+| `crm/care-suggestion.vue` | 507 | `'admin'` | |
+| `report/dashboard.vue` | 156 | `'admin'` | |
+| `pos/refund.vue` | 579 | `'当前用户'` | 中文占位串 |
+| `technician/evaluation.vue` | 373 | `'管理员'` | 中文占位串 |
+
+### 1.3 补充发现（同类，但形态不同）
+
+| 文件 | 行 | 代码 | 说明 |
+|---|---|---|---|
+| `stock/check.vue` | 411 | `me.name \|\| me.realName \|\| 'admin'` | 从 `localStorage.user` 直读，兜底仍是 `'admin'` |
+| `technician/evaluation.vue` | 169 | `<el-input v-model="autoForm.operatorName" />` | 让用户手填操作人，本身也不可靠 |
+| `material/expiry-tracking.vue` | 681 | `operatorName: ''` | 空串，后端不会走 `== null` 兜底 |
+| `technician/evaluation.vue` | 284 | `operatorName: ''` | 同上 |
+
+> ⚠️ **空串（`''`）比硬编码更隐蔽**：后端判断的是 `== null`，空串会被原样写入数据库，兜底不会生效。清理时必须区分「null」与「空串」。
+
+---
+
+## 2. 根因
+
+**项目没有统一的「当前操作人」取值方式。** 现状至少存在三种混杂写法：
+
+1. 硬编码占位串（`'admin'` / `'当前用户'` / `'管理员'`）
+2. 直接读 `localStorage.user`（`stock/check.vue:408`）
+3. 让用户在表单里手填（`technician/evaluation.vue:169`）
+
+同时 `permission` store 只保留 `username`，**没有 `realName`**（`RbacSession` 定义见 `frontend/src/api/rbac.ts:16-25`；`LoginVO.realName` 在 `setFromLogin` 中被丢弃），因此前端拿不到中文姓名，也是硬编码 `'管理员'` 的一个诱因。
+
+---
+
+## 3. 建议方案
+
+**逐个检查后端是否已有兜底，再决定前端怎么改：**
+
+| 情况 | 处理 |
+|---|---|
+| 后端已有 `operatorName == null → 当前用户` 兜底 | **删除前端硬编码**（或改为不传该字段） |
+| 后端没有兜底，直接落库 | **先补后端兜底**，再删前端硬编码 |
+| 该字段是纯展示用（不回传后端） | 保留，但应统一为 `'—'` 之类的占位符 |
+
+同时建议：**统一为「前端不传 operatorName，由后端从 TenantContext 填充」**，这是唯一能保证数据正确的方案；若产品需要显示中文姓名，则需在 `RbacSession` 中补 `realName` 字段（影响登录链路，建议单独立项）。
+
+---
+
+## 4. 处理建议
+
+- **批量清理**，单独立 PR 或按模块分批（crm / member / report / pos / technician），不混入其他任务。
+- 每批必须**先核对对应后端 Controller**，避免删了前端硬编码却暴露后端无兜底的问题。
+- 清理后应能通过 grep 断言：`operatorName:` 后面不再是字符串字面量。
+
+---
+
+## 5. 边界声明
+
+- 本条**仅登记**：本轮**未修改任何代码**（`crm/care-review.vue` 的两处已在 `28acf4f` 中修复）。
+- 结论来自**静态 grep + 代码阅读**，**运行期实际写入值未实测**（未打开浏览器、未连数据库）。
+- 后端兜底覆盖面**未穷举**：仅确认了 `CrmReviewController`，其余 Controller（member / booking / report / pos / technician）尚未逐一核对，标记 **UNVERIFIED**。
