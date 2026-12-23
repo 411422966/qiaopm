@@ -368,7 +368,7 @@ const dialog = reactive({ visible: false, id: undefined as number | undefined, s
 const form = reactive({
   templateCode: '', templateName: '', triggerEvent: 'ORDER_COMPLETED',
   dimensions: '', tagsPool: '', introText: '',
-  touchChannel: 'MINI_PROGRAM', touchDelayMinutes: 60, enabled: 1, operatorName: 'admin'
+  touchChannel: 'MINI_PROGRAM', touchDelayMinutes: 60, enabled: 1
 })
 
 function openCreate() {
@@ -376,7 +376,7 @@ function openCreate() {
   Object.assign(form, {
     templateCode: '', templateName: '', triggerEvent: 'ORDER_COMPLETED',
     dimensions: '', tagsPool: '', introText: '',
-    touchChannel: 'MINI_PROGRAM', touchDelayMinutes: 60, enabled: 1, operatorName: 'admin'
+    touchChannel: 'MINI_PROGRAM', touchDelayMinutes: 60, enabled: 1
   })
   dialog.visible = true
 }
@@ -387,7 +387,7 @@ function openEdit(row: any) {
     triggerEvent: row.triggerEvent, dimensions: row.dimensions,
     tagsPool: row.tagsPool, introText: row.introText,
     touchChannel: row.touchChannel, touchDelayMinutes: row.touchDelayMinutes,
-    enabled: row.enabled, operatorName: row.operatorName || 'admin'
+    enabled: row.enabled, operatorName: row.operatorName
   })
   dialog.visible = true
 }
