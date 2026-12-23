@@ -370,7 +370,6 @@ const handleAdjustConfirm = async () => {
       employeeId: adjustForm.employeeId!,
       toLevelId: adjustForm.toLevelId!,
       note: adjustForm.note,
-      operatorName: '管理员',
       storeId
     })
     ElMessage.success('调整成功')
