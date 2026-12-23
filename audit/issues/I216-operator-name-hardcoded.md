@@ -1,6 +1,6 @@
 # I216 — 前端多处硬编码 operatorName，覆盖后端本已正确的兜底
 
-> **状态**：**Open（仅登记，不修）** —— 批量清理，独立 PR 或分批处理
+> **状态**：**Partial**（A 批已修，其余待做）
 > **严重度**：**P2**（不报错、不产生 500；但会把错误的人员姓名写入业务表，属于数据质量问题）
 > **发现日期**：2026-12-23（T-11 清理轮次中顺带发现）
 > **登记人**：Cursor
@@ -106,3 +106,64 @@ private String username() {                                                     
 - 本条**仅登记**：本轮**未修改任何代码**（`crm/care-review.vue` 的两处已在 `28acf4f` 中修复）。
 - 结论来自**静态 grep + 代码阅读**，**运行期实际写入值未实测**（未打开浏览器、未连数据库）。
 - 后端兜底覆盖面**未穷举**：仅确认了 `CrmReviewController`，其余 Controller（member / booking / report / pos / technician）尚未逐一核对，标记 **UNVERIFIED**。
+
+---
+
+## 6. 进度记录（2026-12-23）
+
+### 6.1 A 批（已完成）
+
+`crm/care-review-tpl.vue` 3 处已修（commit `14c1baf`《fix(crm): care-review-tpl 删除 operatorName 硬编码，交由后端真实用户兜底》）：
+
+| 位置 | 改动 |
+|---|---|
+| `:371` | 删除 `operatorName: 'admin'` 键 |
+| `:379` | 删除 `operatorName: 'admin'` 键 |
+| `:390` | `row.operatorName \|\| 'admin'` → `row.operatorName` |
+
+依据：`CrmReviewTemplateController:133` 已有真实兜底
+`tpl.setOperatorName(tpl.getOperatorName() != null ? tpl.getOperatorName() : username())`。
+
+### 6.2 B 批（关键发现，尚未开始）
+
+**之前的假设有误。** 逐处核对后端后发现，多数接口的「兜底」是：
+
+```java
+String operatorName = (String) body.getOrDefault("operatorName", "admin");
+```
+
+即：兜底值是**字符串 `'admin'`**，而不是当前登录用户。前端删掉硬编码后，`'admin'` 只是从浏览器搬到了服务器，**数据依然是错的**。
+
+因此 B 批的正确顺序是：**先补后端（`null`/空白 → `TenantContextHolder.get().getUsername()`），再删前端硬编码。**
+
+已确认的后端位置：
+
+| 后端文件:行 | 前端调用点 |
+|---|---|
+| `CustomerCareService:89/222/478` | `crm/care-follow-task.vue:861/865` |
+| `BookingResourceService:362` | `booking/waitlist.vue:468` |
+| `BizTreatmentService:320` | `member/index.vue:1312` |
+| `ReportV2Service:339` | `report/dashboard.vue:156` |
+| `RefundAuditWorkflowService`（经 `RefundAuditController:81`，无兜底） | `pos/refund.vue:579` |
+| `LevelEvaluationServiceImpl:138`（无兜底） | `technician/evaluation.vue:373` |
+
+### 6.3 C 批（待单独判断）
+
+空串 `''` 问题：`material/expiry-tracking.vue:681/690/705`、`technician/evaluation.vue:284`。
+`''` 不等于 `null`，后端 `== null` 判断不会触发兜底，空串会被原样入库。
+
+### 6.4 范围说明：I216 实际范围比本文档初版更大
+
+**后端自身也大量硬编码 `'admin'`**，即使前端完全不传，写入的仍是假操作人：
+
+| 后端文件 | 行 |
+|---|---|
+| `VisualArchiveService` | 100 / 372 / 473 |
+| `CustomerCareService` | 89 / 222 / 478 |
+| `StockController` | 499 / 585 / 678 |
+| `RfmService` | 356 |
+| `OpenPlatformEnhanceService` | 120 / 174 / 414 |
+| `ConsentAndDrugDeviceService` | 166 / 377 / 503 |
+
+> 备注：上表为静态 grep 得到的部分清单，非穷举；后端同类硬编码还有其他位置（如 `BookingResourceService:515`、`FiscalService:136`、`AiEnhanceService:260`），需在 B/C 批逐模块核对时补全。
+
