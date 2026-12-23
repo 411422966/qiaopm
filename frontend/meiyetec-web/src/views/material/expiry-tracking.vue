@@ -678,7 +678,7 @@ const batchHandleForm = reactive({
   handleQuantity: 1,
   unitPrice: 0,
   handleReason: '',
-  operatorName: ''
+  operatorName: undefined as string | undefined
 })
 
 const handleCreateHandle = (row: any) => {
@@ -687,7 +687,7 @@ const handleCreateHandle = (row: any) => {
   batchHandleForm.handleQuantity = row.quantity
   batchHandleForm.unitPrice = row.cost_price || 0
   batchHandleForm.handleReason = ''
-  batchHandleForm.operatorName = ''
+  batchHandleForm.operatorName = undefined
   batchHandleVisible.value = true
 }
 
@@ -702,7 +702,7 @@ const confirmCreateHandle = async () => {
       handleQuantity: batchHandleForm.handleQuantity,
       unitPrice: batchHandleForm.unitPrice,
       handleReason: batchHandleForm.handleReason,
-      operatorName: batchHandleForm.operatorName
+      ...(batchHandleForm.operatorName ? { operatorName: batchHandleForm.operatorName } : {})
     })
     ElMessage.success('登记成功')
     batchHandleVisible.value = false

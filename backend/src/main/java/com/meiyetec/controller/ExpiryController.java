@@ -292,6 +292,13 @@ public class ExpiryController {
         }
         body.setId(null);
         body.setTenantId(tid);
+        if (body.getOperatorName() == null || body.getOperatorName().isBlank()) {
+            String u = TenantContextHolder.get().getUsername();
+            body.setOperatorName(u == null ? "system" : u);
+        }
+        if (body.getOperatorId() == null) {
+            body.setOperatorId(TenantContextHolder.get().getUserId());
+        }
         if (body.getHandleDate() == null) body.setHandleDate(LocalDate.now());
         handleLogMapper.insert(body);
         return Result.success("创建成功", body);
