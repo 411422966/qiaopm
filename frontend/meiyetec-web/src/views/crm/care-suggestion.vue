@@ -504,7 +504,6 @@ const handleGenerate = async () => {
   try {
     const res: any = await careSuggestionApi.generate(form.memberId, {
       operatorId: 1,
-      operatorName: 'admin',
       triggerType: form.triggerType
     })
     generatedList.value = res.data || []

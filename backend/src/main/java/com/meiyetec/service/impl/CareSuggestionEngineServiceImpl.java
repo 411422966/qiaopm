@@ -52,8 +52,10 @@ public class CareSuggestionEngineServiceImpl implements CareSuggestionEngineServ
                         CareSuggestionEngine.matchRule(rule, template, context);
                 if (!match.matched) continue;
                 CareSuggestionLog logEntry = CareSuggestionEngine.buildLog(rule, template, context, triggerType);
+                String opName = operatorName;
+                if (opName == null || opName.isBlank()) opName = TenantContextHolder.get().getUsername();
                 logEntry.setOperatorId(operatorId);
-                logEntry.setOperatorName(operatorName);
+                logEntry.setOperatorName(opName == null ? "system" : opName);
                 logEntry.setTriggerReason(match.matchReason);
                 String rendered = CareSuggestionEngine.renderTemplate(template.getContent(), match.templateVars);
                 logEntry.setContent(rendered);
