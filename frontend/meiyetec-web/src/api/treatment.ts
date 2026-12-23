@@ -58,7 +58,7 @@ export const treatmentApi = {
 
   // ==================== 进度（Progress） ====================
   /** 开通疗程（会员购买套餐后） */
-  createProgress: (data: { memberId: number; planId: number; operatorName: string }) =>
+  createProgress: (data: { memberId: number; planId: number; operatorName?: string }) =>
     request.post<any>('/biz/treatment/progress', data),
 
   /** 疗程打卡（记录一次阶段完成） */

@@ -317,7 +317,9 @@ public class BizTreatmentService {
         Long packageOrderId = body.get("packageOrderId") == null ? null
                 : ((Number) body.get("packageOrderId")).longValue();
         Long operatorId = body.get("operatorId") == null ? 1L : ((Number) body.get("operatorId")).longValue();
-        String operatorName = (String) body.getOrDefault("operatorName", "admin");
+        String opName = body.get("operatorName") == null ? null : body.get("operatorName").toString();
+        if (opName == null || opName.isBlank()) opName = com.meiyetec.security.TenantContextHolder.get().getUsername();
+        String operatorName = opName == null ? "system" : opName;
 
         if (memberId == null) return Result.error(BizCode.BAD_REQUEST, "memberId 必填");
         if (planId == null) return Result.error(BizCode.BAD_REQUEST, "planId 必填");

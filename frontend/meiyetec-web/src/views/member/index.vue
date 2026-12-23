@@ -1308,8 +1308,7 @@ const openStartTreatment = () => {
     try {
       await treatmentApi.createProgress({
         memberId: current.value?.id,
-        planId: Number(value),
-        operatorName: 'admin'
+        planId: Number(value)
       })
       ElMessage.success('已开通')
       await loadTreatmentData(current.value.id)
