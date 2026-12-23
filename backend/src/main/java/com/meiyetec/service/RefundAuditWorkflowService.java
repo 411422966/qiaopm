@@ -274,7 +274,7 @@ public class RefundAuditWorkflowService {
             transit(refund, AUDIT_STATUS_APPROVED, RefundStatus.APPROVED);
         }
         refund.setAuditorId(actorId);
-        refund.setAuditorName(actorName);
+        refund.setAuditorName(resolveActorName(actorName));
         refund.setAuditTime(LocalDateTime.now());
         refundMapper.updateById(refund);
 
@@ -296,7 +296,7 @@ public class RefundAuditWorkflowService {
 
         transit(refund, AUDIT_STATUS_APPROVED, RefundStatus.APPROVED);
         refund.setAuditorId(actorId);
-        refund.setAuditorName(actorName);
+        refund.setAuditorName(resolveActorName(actorName));
         refund.setAuditTime(LocalDateTime.now());
         refundMapper.updateById(refund);
 
@@ -327,7 +327,7 @@ public class RefundAuditWorkflowService {
         transit(refund, AUDIT_STATUS_REJECTED, RefundStatus.REJECTED);
         refund.setRejectReason(rejectReason == null ? "审核未通过" : rejectReason);
         refund.setAuditorId(actorId);
-        refund.setAuditorName(actorName);
+        refund.setAuditorName(resolveActorName(actorName));
         refund.setAuditTime(LocalDateTime.now());
         refundMapper.updateById(refund);
 
@@ -418,7 +418,7 @@ public class RefundAuditWorkflowService {
             transit(refund, AUDIT_STATUS_APPROVED, RefundStatus.APPROVED);
             refund.setCurrentAuditLevel(0);
             refund.setAuditorId(actorId);
-            refund.setAuditorName(actorName);
+            refund.setAuditorName(resolveActorName(actorName));
             refund.setAuditTime(LocalDateTime.now());
             refundMapper.updateById(refund);
             writeLog(refund, currentLevel, actionName, actorId, actorName, actorRole,
@@ -731,10 +731,20 @@ public class RefundAuditWorkflowService {
         };
     }
 
+    /**
+     * 解析操作人显示名：入参 → 当前登录用户 → system
+     */
+    private String resolveActorName(String name) {
+        if (name != null && !name.isBlank()) return name;
+        String u = TenantContextHolder.get().getUsername();
+        return u == null ? "system" : u;
+    }
+
     private void writeLog(PosRefund refund, Integer level, String action,
                            Long actorId, String actorName, String actorRole,
                            String beforeStatus, String afterStatus, String remark) {
         try {
+            actorName = resolveActorName(actorName);
             PosRefundAuditLog log = new PosRefundAuditLog();
             log.setTenantId(refund.getTenantId());
             log.setRefundId(refund.getId());

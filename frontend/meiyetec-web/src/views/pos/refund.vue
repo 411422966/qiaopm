@@ -539,7 +539,7 @@ async function onApprove(row: any) {
   } catch {
     return
   }
-  await refundApi.approve(row.id, { actorName: '当前用户', actorRole: 'auditor' })
+  await refundApi.approve(row.id, { actorRole: 'auditor' })
   ElMessage.success('已审核通过')
   refreshAll()
 }
@@ -555,7 +555,7 @@ async function onReject(row: any) {
   } catch {
     return
   }
-  await refundApi.reject(row.id, { rejectReason: reason, actorName: '当前用户', actorRole: 'auditor' })
+  await refundApi.reject(row.id, { rejectReason: reason, actorRole: 'auditor' })
   ElMessage.success('已驳回')
   refreshAll()
 }
@@ -575,8 +575,7 @@ async function onResubmit(row: any) {
 async function confirmResubmit() {
   await refundApi.resubmit(resubmitForm.value.id, {
     refundAmount: resubmitForm.value.newAmount,
-    reason: resubmitForm.value.newReason,
-    operatorName: '当前用户'
+    reason: resubmitForm.value.newReason
   })
   ElMessage.success('已重新提交')
   resubmitVisible.value = false
