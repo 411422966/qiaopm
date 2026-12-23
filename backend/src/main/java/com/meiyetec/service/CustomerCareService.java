@@ -86,7 +86,9 @@ public class CustomerCareService {
         t.setOwnerId(body.get("ownerId") == null ? null : ((Number) body.get("ownerId")).longValue());
         t.setOwnerName((String) body.get("ownerName"));
         t.setStatus(1);
-        t.setOperatorName((String) body.getOrDefault("operatorName", "admin"));
+        String opName = body.get("operatorName") == null ? null : body.get("operatorName").toString();
+        if (opName == null || opName.isBlank()) opName = TenantContextHolder.get().getUsername();
+        t.setOperatorName(opName == null ? "system" : opName);
         followTaskMapper.insert(t);
         return Result.success("已创建", t);
     }
@@ -219,7 +221,9 @@ public class CustomerCareService {
         t.setSlaMinutes(body.get("slaMinutes") == null ? 1440 : ((Number) body.get("slaMinutes")).intValue());
         t.setSlaExpireAt(LocalDateTime.now().plusMinutes(t.getSlaMinutes()));
         t.setStatus(1);
-        t.setOperatorName((String) body.getOrDefault("operatorName", "admin"));
+        String opName = body.get("operatorName") == null ? null : body.get("operatorName").toString();
+        if (opName == null || opName.isBlank()) opName = TenantContextHolder.get().getUsername();
+        t.setOperatorName(opName == null ? "system" : opName);
         complaintMapper.insert(t);
 
         // 写日志
@@ -475,7 +479,9 @@ public class CustomerCareService {
         r.setAnonymous(body.get("anonymous") == null ? 0 : (((Number) body.get("anonymous")).intValue()));
         r.setChannel((String) body.getOrDefault("channel", "INTERNAL"));
         r.setStatus(2);
-        r.setOperatorName((String) body.getOrDefault("operatorName", "admin"));
+        String opName = body.get("operatorName") == null ? null : body.get("operatorName").toString();
+        if (opName == null || opName.isBlank()) opName = TenantContextHolder.get().getUsername();
+        r.setOperatorName(opName == null ? "system" : opName);
         reviewMapper.insert(r);
 
         // 自动触发投诉（如 1-2 星）

@@ -858,11 +858,11 @@ const dialog = reactive({ visible: false, saving: false })
 const form = reactive({
   memberId: undefined as number | undefined, taskType: 'POST_TREATMENT',
   subject: '', content: '', suggestedScript: '',
-  priority: 1, operatorName: 'admin'
+  priority: 1
 })
 function openCreate() { dialog.visible = true }
 function resetDialog() {
-  Object.assign(form, { memberId: undefined, taskType: 'POST_TREATMENT', subject: '', content: '', suggestedScript: '', priority: 1, operatorName: 'admin' })
+  Object.assign(form, { memberId: undefined, taskType: 'POST_TREATMENT', subject: '', content: '', suggestedScript: '', priority: 1 })
 }
 async function save() {
   if (!form.memberId || !form.subject) return ElMessage.warning('会员ID / 主题 必填')
