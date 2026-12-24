@@ -1,11 +1,11 @@
-# I187 — 三个提成门控控制器完全无 `@RequirePermission`（8 个 endpoint / 4 个写接口），解封即裸奔
+# I187 — 三个提成控制器原门控且零 `@RequirePermission`（8 个 endpoint / 4 个写接口），已于 `19e0d0c` 解封并补鉴权
 
-> **状态**：**Open**（本批**仅登记**，**未修改任何业务代码、未写库**）
-> **严重度**：**P1**（当前因 `feature.legacy-missing-ddl.enabled=false` 未注册、运行期一律 404，**不可复现**；但一旦开关置 true，4 个写接口将**对任意登录用户无鉴权开放**）
+> **状态**：**Partial（历史 P1「解封即裸奔」风险已于 2026-12-18 commit `19e0d0c` 解除；解封后实际 HTTP 鉴权行为 UNVERIFIED，本轮只读同步）**
+> **严重度**：**P1（历史定级，现已缓解）**（原因 `feature.legacy-missing-ddl.enabled=false` 未注册、运行期一律 404，解封即无鉴权开放 4 个写接口；`19e0d0c` 注释门控并补 8 个 `@RequirePermission` 后，**已不是「零权限 / 全 404」状态**；解封后 403/200 实际行为未跑测 → **UNVERIFIED**）
 > **发现日期**：2026-11-16（batch2-C 权限对齐只读调查）
 > **登记人**：Cursor
-> **绑定基线**：HEAD `56d59a2`
-> **验证等级**：**VERIFIED（静态 L4 + 运行期 L5a 的 404 事实）** —— 源码中确实无任何 `@RequirePermission`；运行期实测 404（因 Bean 未注册）；「解封后裸奔」为**静态可确定的推论**，运行期未复现
+> **绑定基线**：HEAD `56d59a2`（发现时）+ `19e0d0c`（解封补鉴权）；本轮只读复核 HEAD `b786d57`
+> **验证等级**：**历史 VERIFIED（静态 L4 + 运行期 L5a 的 404 事实）** + **当前静态 VERIFIED（8 个 `@RequirePermission` + 门控注释）**；**解封后运行期鉴权行为 UNVERIFIED**（本轮未跑测试、未打开浏览器）
 > **DB 快照**：`backup/meiyetec_20261116_020004.sql`
 > **证据**：`audit/evidence/F171-attendance-commission-perm-alignment/`（`raw/01-static-endpoint-matrix.md` §3、`raw/07-runtime-ghost-endpoints-404.txt`、`raw/06b` C 段）
 > **关联**：I115（权限注解覆盖率不足 P0）、I135（部署 jar 陈旧 / `feature.legacy-missing-ddl` 警告）、I184（提成死码）、I185（前后端码漂移）、**I202**（前后端权限码漂移全量口径 —— 引用本条 G7/G8：`/commission/simulation` 404 的根因与覆盖关系）
@@ -20,6 +20,24 @@
 三个控制器均带 `@ConditionalOnProperty(name = "feature.legacy-missing-ddl.enabled", havingValue = "true", matchIfMissing = false)`，
 而 `application.yml:151-152` 设为 `false` → **运行期 Bean 未注册、全部 404** →
 **当前是「潜伏」而非「正在流血」**，但这是 I135 明确警告过的开关，只要有人为了补 132 张缺失 DDL（I118）而把它置 `true`，这 4 个写接口就**同时上线且不带任何鉴权**。
+
+### 0.1 2026-12-18 状态补记（commit `19e0d0c`）
+
+三个控制器类级 `@ConditionalOnProperty` 已**注释停用**（`CommissionTierController.java:15` / `CommissionConditionController.java:15` / `CommissionSimulationController.java:16`），并各补 `@RequirePermission`：
+
+| 端点 | 注解码 | 行号 |
+|---|---|---|
+| G1 `GET /commission/tier/by-rule/{ruleId}` | `commission:rule:list` | `CommissionTierController.java:25` |
+| G2 `POST /commission/tier/batch/{ruleId}` | `commission:rule:edit` | `CommissionTierController.java:31` |
+| G3 `DELETE /commission/tier/{id}` | `commission:rule:delete` | `CommissionTierController.java:38` |
+| G4 `GET /commission/condition/by-rule/{ruleId}` | `commission:rule:list` | `CommissionConditionController.java:25` |
+| G5 `POST /commission/condition/batch/{ruleId}` | `commission:rule:edit` | `CommissionConditionController.java:31` |
+| G6 `DELETE /commission/condition/{id}` | `commission:rule:delete` | `CommissionConditionController.java:38` |
+| G7 `POST /commission/simulation` | `commission:simulation` | `CommissionSimulationController.java:26` |
+| G8 `GET /commission/simulation/recent/{employeeId}` | `commission:simulation` | `CommissionSimulationController.java:32` |
+
+> **当前状态**：**已不是「零权限 / 全 404」** —— 8 个 endpoint 全部有 `@RequirePermission`（`commission:simulation` 已消费 I199 原悬空码）。§1–§5 保留**发现时的历史事实**，不再描述当前代码。
+> **运行期未验**：解封后是否按权限码正确放行/403、以及 `/commission/simulation/recent/{employeeId}` 的 `employeeId` 数据范围（叠加 I186），**均标 UNVERIFIED**（本轮未跑测试、未连库、未打开浏览器）。
 
 ---
 
@@ -133,6 +151,7 @@ feature:
 - 未核实：`biz_commission_tier` / `biz_commission_condition` / `biz_commission_simulation` 三表**均为 0 行**（本机库）→ 解封后写操作的实际业务后果暂无样本。
 - 未核实：生产环境 `feature.legacy-missing-ddl.enabled` 的取值。
 - 未触达 `/dashboard`、`/mh/visual`、`/mh/consent` 三个已验收页面。
+- **2026-12-24 只读补记**：本轮仅按 commit `19e0d0c` 与当前源码核对并同步状态；**未修改业务代码、未跑测试、未连库、未打开浏览器**。
 
 ---
 

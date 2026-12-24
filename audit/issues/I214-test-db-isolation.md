@@ -188,7 +188,7 @@
 |---|---|---|
 | 1 | ~~34 个写库类未迁移~~ **已完成**（25 类：23 绿 + 2 @Disabled，见 §9） | — |
 | 2 | ~~无 CI 守门~~ **已完成**（见 §10） | — |
-| 3 | test yml 的 flyway 段缺失（`baseline-version` / `clean-disabled` 与 main 不一致） | 第 1 期必须先补齐 —— Flyway 处置已拍板**方案 A**（见 §5.1 第 5 项），补齐动作与 dump 灌库同批执行 |
+| 3 | ~~test yml 的 flyway 段缺失（`baseline-version` / `clean-disabled` 与 main 不一致）~~ **已补齐（2026-12-24 复核）** | `backend/src/test/resources/application.yml:8-18` 已有完整 `spring.flyway` 段：`enabled: true`、`baseline-on-migrate: true`、`baseline-version: 2`、`clean-disabled: true`、`locations: classpath:db/migration`、`encoding: UTF-8`、`validate-on-migrate: true`、`table: flyway_schema_history`、`placeholder-replacement: false`，与 main `application.yml:17-34` 关键项一致；Flyway 处置按**方案 A** 落地（见 §5.1 第 5 项）。**不再是「缺失」** |
 | 4 | `audit_probe_i118_b2` / `t_probe_i118` 两个空库残留 | 与 I118 相关，可另行清理 |
 | 5 | `db/migration/V1__init_baseline.sql` 是 GBK mojibake（I010） | 与本条正交，但阻碍「空库靠 Flyway 建表」路径 |
 
@@ -324,7 +324,7 @@ docker stop meiyetec-mysql-test
 |---|---|---|
 | 1 | `RefundAuditWorkflowServiceE2eTest.e2e_rejectAndResubmit` | 服务常量 500/5000 与 `pos_refund_audit_rule` 表数据 5000/30000 不一致，业务库同样失败，属 I197 类遗留 |
 | 2 | `WalletNullTenantBackfillTest` | 依赖 29 条特定历史数据，业务库含真实 PII，需合成 fixture 后单独处理 |
-| 3 | `BookingCrossTenantStoreIsolationTest` | 引用不存在的 `biz_employee` 表，需业务侧确认表名漂移 |
+| 3 | `BookingCrossTenantStoreIsolationTest` | ~~引用不存在的 `biz_employee` 表，需业务侧确认表名漂移~~ **已结案（2026-12-06，见 I215 §待确认项）**：纯测试 bug、表名臆造（`biz_employee` 全历史从未存在，生产代码零引用）→ 已改 `biz_employee` → `pos_employee`（5 处 SQL）并删 `biz_employee_schedule` INSERT 中不存在的 `store_id` 列；**不再需业务确认** |
 | 4 | `RefundAuditWorkflowService.stats()` 引用不存在的 `pos_refund.deleted` 列 | 静默降级（4 指标缺失），单独记 |
 | 5 | `RefundAuditWorkflowService.pendingByPhase()` SLA 排序 `<24h` 与 `slaExceeded` `>24h` 边界判定相反 | 看板与标记不一致，单独记 |
 
@@ -354,7 +354,7 @@ docker stop meiyetec-mysql-test
 ### 10.3 CI 降级为契约测试
 在 §10.2 之后，`integration` job（`tests/smoke.ps1`，172 个接口用例）曾一度被 `if: false` 禁用（见 §6.1 第 2 项备注）。经排查确认：该 job 失败的原因**不是环境或权限问题**，而是**断言口径与隔离测试库的数据现状不匹配**。
 #### 原因
-隔离测试库（`db/test-init/*.sql`）只灌入基线结构 + 最小种子（`sys_tenant` / `sys_user` / `pos_store` / `pos_refund_audit_rule` / `pos_employee` / `biz_room` 及 `seed_pos` 过程生成的少量 `crm_member` / `crm_wallet`），**不具备全量业务数据**。原 `smoke.ps1` 的断言依赖真实业务数据才能通过，因此 173 个接口的强业务断言在隔离库上必然失败。
+**以 `.github/workflows/ci.yml` 现状为准（2026-12-24 复核）**：`integration` job 的 `Initialize test database`（`:206-219`）只执行 `backend/src/main/resources/db/test-init/*.sql` 共 9 个脚本（`01_schema.sql` / `02_flyway_history.sql` / `03a_tenant.sql` / `03b_user.sql` / `03c_store.sql` / `04_refund_audit_rule.sql` / `05a_employee.sql` / `05b_room.sql` / `06_sys_config.sql`），其中 `03b_user.sql` 播种 `admin` 用户，**不含 RBAC 权限种子、不含 `seed_pos` 过程生成的 `crm_member` / `crm_wallet`**（此二者属 `backend` job 的 `Initialize test database` `:70-110`，通过 `db/sql/seed_test_roles.sql` 等灌入 `meiyetec_test`）。**不具备全量业务数据** → 原 `smoke.ps1` 强业务断言在隔离库上必然失败。
 
 > 说明：I214 的目标是**测试库隔离**，而非**全量数据镜像**。数据镜像属于另一条独立的工作线，不在本 issue 范围内。
 
@@ -369,10 +369,11 @@ docker stop meiyetec-mysql-test
 | `D-contract` | HTTP 404 / 405 / 501，或返回 SPA HTML（路由未命中），或响应体非 JSON / 缺 `code` 字段 | FAIL |
 | `E-conn` | 无法连接（后端未启动 / 网络不可达） | FAIL |
 
-配套的 CI 调整（`.github/workflows/ci.yml` 的 `integration` job）：
-- 删除 `Initialize test database` 中的 RBAC 权限种子（`sys_role` / `sys_user_role` / `sys_role_permission` / `sys_role_data_scope`）——权限不足已判 PASS，无需补强。
-- 删除 `Bind auto-registered permissions to SUPER_ADMIN` 步骤（含 `sleep 15`）——同上，属权限补强范畴。
-- 曾一度解除 `integration` job 的 `if: false` 让其参与 CI，以验证契约口径并探测空库下的接口报错。
+配套的 CI 调整（**以 `.github/workflows/ci.yml` 现状为准**，2026-12-24 复核）：
+- `integration` job（`:171`、`:179` `if: false`）的 `Initialize test database`（`:206-219`）**当前只灌 `db/test-init/*.sql` + `admin` 用户，无 RBAC 权限种子**（`sys_role` / `sys_user_role` / `sys_role_permission` / `sys_role_data_scope` 均不在该 job 注入）——权限不足已判 PASS，无需补强。
+- `Bind auto-registered permissions to SUPER_ADMIN` 步骤（含 `sleep 15`）**当前亦不存在**于该 job，属权限补强范畴，无需恢复。
+- `integration` job 与 `e2e` job 当前**均为 `if: false`**；曾一度解除 `integration` 的 `if: false` 让其参与 CI，以验证契约口径并探测空库下的接口报错。
+- 注：`backend` job 的 `Initialize test database`（`:70-110`）仍保留 RBAC 种子（`SEED_DIR=backend/src/main/resources/db/sql`，含 `seed_test_roles.sql`），**与 `integration` job 的「无 RBAC 种子」不矛盾**（两者为不同 job、不同步骤）。
 
 #### 最终状态（I214 收网）
 契约口径经实跑验证有效（成功探测出空库下的接口报错），但因剩余失败属**业务数据缺失 / 业务逻辑问题**（根治需补齐 `db/test-init` 业务种子，属另一条独立工作线），该 job 于 I214 收网时**再次加回 `if: false`**，主干 CI 保持全绿。

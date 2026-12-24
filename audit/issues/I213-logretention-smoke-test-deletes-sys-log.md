@@ -219,6 +219,7 @@ total=13154 | older_than_task_cutoff(2026-08-30 15:28:21)=145 | oldest=2026-08-3
 - **方案 A 已实施**（commit `ce7fb73`）：仅修改测试代码 `LogRetentionTaskSmokeTest.java`（+2 行：`import Disabled` + `@Disabled`），**未修改任何业务代码**。T02-1 / T02-2 / T02-4 保留执行。
 - **方案 B / C 未实施**：mock 重写（B）与专用测试库 + 显式开关（C）均待做，故本条状态为 **Partial**，非 Fixed。
 - **`sys_log` 当前 12978 行**（13154 → 12978，净减 176），**未回滚**。备份 `meiyetec-before-i197-p3-20261128.sql`（28,135,830 字节）保留在 `.audit-tmp/`。两次删除的 145 + 176 行均为 `created_at < 2026-08-30` 的本地开发环境历史日志。
+- **I214 §6.2 回填已完成（可销账）**：§3 方案 A 行末已含「`backend/pom.xml` 无 surefire 显式配置，`<excludedGroups>` / `groups` 分组排除当前不可用，实际只能靠 `@Disabled` 逐个标记（见 I214 §1.2 / §6.2）」更正说明（2026-11-29）。
 - 未连接生产库、未打开浏览器。
 - 未触达 `/dashboard`、`/mh/visual`、`/mh/consent` 三个已验证页面及其数据接口。
 - `audit/issues/issue-register.md` 的 I213 行状态已同步为 Partial（见 register 主表）。
@@ -260,6 +261,8 @@ total=13154 | older_than_task_cutoff(2026-08-30 15:28:21)=145 | oldest=2026-08-3
 | 2026-11-28 23:0x | 方案 A 落地，`@Disabled` 生效 | 0 | 12978（稳定） |
 
 **当前状态**：`sys_log` = **12978**，累计净减 **176** 行（均为 `created_at < 2026-08-30` 的本地开发环境历史日志）。**未回滚**（备份 `meiyetec-before-i197-p3-20261128.sql` 保留）。
+
+> ✅ **口径核对（2026-12-24，与 I214 对账）**：本节「−145（已回滚）+ −176（未回滚）= 累计净减 176、`sys_log` = 12978」与 **I214 §3.2（`:140`）及 `issue-register.md` I213 行（`:140`）完全一致**：均记 **累计 −176 行**，无数字冲突。另 **I214 §6.2（`:195-199`）要求回填的「§3 方案 A 的 surefire `<excludedGroups>` 不可用，实际只能 `@Disabled`」更正说明，已于 2026-11-29 写入本文件 §3 方案 A 行末 → 该项**可销账**（不改 I214 原文）。
 
 ### 8.2 过程记录：一次失败的脚本操作
 

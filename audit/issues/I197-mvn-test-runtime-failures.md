@@ -1,6 +1,6 @@
 # I197 — `mvn test` 运行期失败 60 项 + `jwt.secret` 弱密钥导致 `@SpringBootTest` 上下文全军覆没
 
-> **状态**：**Partial（第 1 批「环境」已完成 `99bac3e`；第 2 批「环境对齐」、第 3 批「逐类定性」待做）**
+> **状态**：**Partial（第 1 批「环境」已完成 `99bac3e`；第 2 批「环境对齐」、第 3 批「逐类定性」待做；§2.1/§2.6 行号漂移已于 2026-12-24 统一为「方法名口径」，见 §2.6 末注）**
 > **严重度**：**P1**（阻断 CI 正式守门序列接入 —— 修完编译后，`mvn test` 仍红，且 148 个 error 的根因是**配置**问题而非代码问题）
 > **发现日期**：2026-11-17（I196 编译修复完成后执行 `mvn test` 时暴露）
 > **登记人**：Cursor
@@ -110,13 +110,13 @@ I196 把「编译不过」修掉之后，**123 个测试文件 / 1552 个用例�
 
 | 失败测试 | 期望类 | 静态检索结果 |
 |---|---|---|
-| `AiModulesPresenceTest.ai_alias_controller_exposes_inventory_paths:27` | `com.meiyetec.controller.AiApiAliasController` | **NOT FOUND**（2026-12-18 T-04 后复核，见 §2.6） |
-| `FiscalModulesPresenceTest.fiscal_004_recharge_audit_controller_and_service_present:46` | `com.meiyetec.controller.RechargeAuditController` | **NOT FOUND**（2026-12-18 T-04 后复核，见 §2.6） |
-| `IotControllersPresenceTest.iot_device_controller_exposes_link_endpoints:17` | `com.meiyetec.controller.IotDeviceController` | **NOT FOUND** |
-| `ReportControllersPresenceTest.report_caliber_controller_exists_and_exposes_endpoints:16` | `com.meiyetec.controller.ReportCaliberController` | **NOT FOUND** |
-| `ReportControllersPresenceTest.report_task_controller_exists_and_exposes_endpoints:26` | `com.meiyetec.controller.ReportTaskController` | **NOT FOUND** |
+| `AiModulesPresenceTest.ai_alias_controller_exposes_inventory_paths`（旧记 `:27`，现 `AiModulesPresenceTest.java:26`） | `com.meiyetec.controller.AiApiAliasController` | **NOT FOUND**（2026-12-18 T-04 后复核，见 §2.6） |
+| `FiscalModulesPresenceTest.fiscal_004_recharge_audit_controller_and_service_present`（旧记 `:46`，现 `FiscalModulesPresenceTest.java:45`） | `com.meiyetec.controller.RechargeAuditController` | **NOT FOUND**（2026-12-18 T-04 后复核，见 §2.6） |
+| `IotControllersPresenceTest.iot_device_controller_exposes_link_endpoints`（旧记 `:17`，现 `IotControllersPresenceTest.java:16`） | `com.meiyetec.controller.IotDeviceController` | **NOT FOUND** |
+| `ReportControllersPresenceTest.report_caliber_controller_exists_and_exposes_endpoints`（旧记 `:16`，现 `ReportControllersPresenceTest.java:15`） | `com.meiyetec.controller.ReportCaliberController` | **NOT FOUND** |
+| `ReportControllersPresenceTest.report_task_controller_exists_and_exposes_endpoints`（旧记 `:26`，现 `ReportControllersPresenceTest.java:25`） | `com.meiyetec.controller.ReportTaskController` | **NOT FOUND** |
 
-> 📌 **2026-11-28 更正**：原第 6 项 `SubsModulesPresenceTest.subs_001_subscription_service_and_endpoints:17`
+> 📌 **2026-11-28 更正**：原第 6 项 `SubsModulesPresenceTest.subs_001_subscription_service_and_endpoints`（旧记 `:17`，现 `SubsModulesPresenceTest.java:15`）
 > **实际是 E 类** —— 该类**不是** `ClassNotFound`：
 > `com.meiyetec.service.SubscriptionService` **存在**，且经 `javap` 确认为 **`public interface`**；
 > 测试对 interface 断言 `@RestController` 必然失败（`assertNotNull(c.getAnnotation(RestController.class))`
@@ -171,7 +171,7 @@ I196 把「编译不过」修掉之后，**123 个测试文件 / 1552 个用例�
 | `BookingCrossTenantStoreIsolationTest` | `JUnit @BeforeAll method 'void setupFixtures()' must be static unless the test class is annotated with @TestInstance(Lifecycle.PER_CLASS)` —— JUnit5 用法违规，**该类从未真正执行过** |
 | `BookingCreateConflictTest` | `sequentialDoubleBooking:211` / `differentTimeSlotsSameEmployee:243` → `员工冲突` 业务异常与预期不符（1 failure + 2 errors） |
 | `BookingRoomConflictTest` | `sequentialDoubleRoomBooking:208` / `differentRoomsSameTime:241` → 房间冲突判定与预期不符（1 failure + 2 errors） |
-| `SubsModulesPresenceTest.subs_001_subscription_service_and_endpoints:17` | `SubscriptionService` 是 `interface`，测试对 interface 断言 `@RestController` 必然失败 → `expected: not <null>` | **E（2026-11-28 从 A 类移入）**（2026-12-18 T-04 后复核，见 §2.6） |
+| `SubsModulesPresenceTest.subs_001_subscription_service_and_endpoints`（旧记 `:17`，现 `SubsModulesPresenceTest.java:15`） | `SubscriptionService` 是 `interface`，测试对 interface 断言 `@RestController` 必然失败 → `expected: not <null>` | **E（2026-11-28 从 A 类移入）**（2026-12-18 T-04 后复核，见 §2.6） |
 
 > 📌 **分类计数核对（60 项，2026-11-28）**：A 5 + B 15 + C 8 + **D 24** + E 8 = **60** ✅
 > （§2.4 标题已按 P3 实测同步为「24 个用例」；原「约 28 个用例」为旧口径。）
@@ -188,9 +188,20 @@ I196 把「编译不过」修掉之后，**123 个测试文件 / 1552 个用例�
 | `FiscalModulesPresenceTest.fiscal_004_recharge_audit_controller_and_service_present` | `ClassNotFoundException: com.meiyetec.controller.RechargeAuditController` | **Controller 从未存在**，但 Service 存在：`RechargeAuditService`（`@Service`，`applyRecharge/approve/reject/cancel/page/detail/logList/freezeAmount/unfreezeAmount` 齐全）。**`/recharge/audit/*` 无任何 Controller 映射**（全仓 grep `/recharge` 仅命中 `WalletController:80`、`DcepHardwareWalletController:70`）→ 属**真实产品缺口**（前端 `docs/BUSINESS-FEATURE-INVENTORY.md:1148` FISCAL-004 = PARTIAL） | **否** | §2.1 A 类 |
 | `SubsModulesPresenceTest.subs_001_subscription_service_and_endpoints` | `expected: not <null>`（断言 `@RestController` 注解） | **测试代码 bug**：`SubscriptionService` 是 `interface`（`SubscriptionService.java:21`），对 interface 断言 `@RestController` 必然失败；实际 HTTP 层是 `SubscriptionController`（`@RestController @RequestMapping("/subscription")`） | **否** | §2.5 E 类 |
 
-> 📌 **行号已漂移**：上表以**方法名**为准。文档旧记录的 `:27` / `:46` / `:17` 与当前代码
-> （方法声明分别位于 `AiModulesPresenceTest.java:26`、`FiscalModulesPresenceTest.java:45`、
-> `SubsModulesPresenceTest.java:15`）不再一致，后续引用建议只写方法名。
+> 📌 **行号已漂移（2026-12-24 统一口径）**：§2.1 / §2.5 / §2.6 一律以**「测试类名.方法名」**为唯一锚点；文档旧记录的行号与当前代码不再一致，对照如下（静态 grep 实测，HEAD `b786d57`）：
+>
+> | 方法 | 旧记行号 | 当前行号 |
+> |---|---|---|
+> | `AiModulesPresenceTest.ai_alias_controller_exposes_inventory_paths` | `:27` | `AiModulesPresenceTest.java:26` |
+> | `FiscalModulesPresenceTest.fiscal_004_recharge_audit_controller_and_service_present` | `:46` | `FiscalModulesPresenceTest.java:45` |
+> | `IotControllersPresenceTest.iot_device_controller_exposes_link_endpoints` | `:17` | `IotControllersPresenceTest.java:16` |
+> | `ReportControllersPresenceTest.report_caliber_controller_exists_and_exposes_endpoints` | `:16` | `ReportControllersPresenceTest.java:15` |
+> | `ReportControllersPresenceTest.report_task_controller_exists_and_exposes_endpoints` | `:26` | `ReportControllersPresenceTest.java:25` |
+> | `SubsModulesPresenceTest.subs_001_subscription_service_and_endpoints` | `:17` | `SubsModulesPresenceTest.java:15` |
+> | `BookingCreateConflictTest.sequentialDoubleBooking` / `differentTimeSlotsSameEmployee` | `:211` / `:243` | `BookingCreateConflictTest.java:207` / `:241` |
+> | `BookingRoomConflictTest.sequentialDoubleRoomBooking` / `differentRoomsSameTime` | `:208` / `:241` | `BookingRoomConflictTest.java:203` / `:239` |
+>
+> **register 引用口径同步（建议，本轮未改 `issue-register.md`）**：`audit/issues/issue-register.md` 的 I197 行只聚合数字（60 项 / A5 B15 C8 D24 E8）并链接本 issue，**不再引用具体测试行号**；行号对照以本表为准。
 
 > **修复方向（不改变分类）**：
 > - 前两项需产品/后端定性：若这些能力已迁到别的 Controller，应改测试断言指向真实类名；

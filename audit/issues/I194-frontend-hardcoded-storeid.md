@@ -177,6 +177,12 @@ const storeList = ref<any[]>([])
 
 > ⚠️ `pos/checkout.vue:638` 影响面最大（下单金额归属门店）→ 按用户决策**单独登记、另行评估**。
 
+> ✅ **2026-12-24 静态复核（`storeId: 1` 字面量全仓）**：原 §6 表的 11 处 / 8 文件已部分修复，**当前仅剩 2 处**：
+> - `frontend/meiyetec-web/src/views/commission/settlement.vue:206`（`commissionApi.generateSettlement({ storeId: 1, ... })`，I194 主表 #6，Q-G 决策 `storeId` 必填，需先有「选店」交互）
+> - `frontend/meiyetec-web/src/views/resource/resource-schedule.vue:470`（`resourceScheduleApi.recalculate({ storeId: 1, ... })`，本节同族发现）
+>
+> **`audit/issues/issue-register.md` I194 行（L121）原「6 文件 7 处硬编码 `storeId: 1`」清单已部分修复且滞后**（register 本轮未改）；I194 主表 8 处（含 #4 `pendingCount(1)` 位置参数）其余 6 处状态以 issue 正文为准。
+
 > 📌 **follow-up（本轮未纳入）**：`|| 1` 兜底写法 4 处 / 2 文件（`CheckCreateWizard.vue:173/247/283`、`setting/employee.vue:258`）不是 `storeId: 1` 字面量，未被本轮扫描口径覆盖，但语义同源（缺省回退门店 1）。需在 I194-1/-2 落地时一并评估，或另立项。
 
 ---

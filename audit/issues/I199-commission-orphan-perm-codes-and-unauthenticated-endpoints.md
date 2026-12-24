@@ -1,11 +1,11 @@
-# I199 — 提成模块 2 个孤儿权限码（0 绑定）+ tier/condition/simulation 3 个控制器 8 个端点零鉴权
+# I199 — 提成模块 2 个孤儿权限码（0 绑定）+ tier/condition/simulation 8 端点已于 `19e0d0c` 补鉴权（历史零鉴权已解除）
 
-> **状态**：**Open（仅登记，不修）** —— tier/condition 补码 + 加 `@RequirePermission` 注解**并入 I187 §3 建议方案步骤 1**，不另立独立批次；本条不重复登记端点本身
-> **严重度**：**P2**（孤儿码本身不造成运行时越权；但 8 个无鉴权端点属于**鉴权缺口**，按角色边界应为 P1 候选 —— 见 §3 严重度说明）
+> **状态**：**Partial（2026-12-18 commit `19e0d0c` 已解封 3 个提成控制器并补 8 个 `@RequirePermission`，原「零鉴权 / 全 404」状态已解除；孤儿码 2 个处置仍待治理决策）** —— 端点层面的补鉴权已并入 I187 §3 步骤 1 落地；本条不重复登记端点本身
+> **严重度**：**P2**（孤儿码本身不造成运行时越权；8 端点鉴权缺口的历史 P1 候选风险已由 `19e0d0c` 缓解，解封后运行期行为 UNVERIFIED）
 > **发现日期**：2026-11-22（I183/I184 权限绑定批次 D3 决策时识别）
 > **登记人**：Cursor
-> **绑定基线**：HEAD `a77c42b`（`docs(audit): I198 头部补本轮收口状态`）
-> **验证等级**：**静态 VERIFIED**（开发库实时 `SELECT` + 全仓源码检索 `backend/src/main/java`；**运行期未验**）
+> **绑定基线**：HEAD `a77c42b`（发现时）+ `19e0d0c`（补鉴权）；本轮只读复核 HEAD `b786d57`
+> **验证等级**：**静态 VERIFIED**（开发库实时 `SELECT` + 全仓源码检索；`19e0d0c` 后 8 个 `@RequirePermission` 静态 VERIFIED）；**解封后运行期鉴权行为 UNVERIFIED**
 > **关联**：**I183**（考勤 9 码 0 绑定）、**I184**（提成 24 码 0 绑定）、**I185**（前后端权限码双轨）、**I187**（提成端点无鉴权 —— 端点层面以 I187 为准，本条见 §4 分工）、**I188**（种子与运行期漂移）
 > **来源**：`audit/reports/i183-i184-perm-binding-plan.md` §4.1「D3 落地：孤儿码登记内容（I199 定稿素材）」—— 本文件 §0–§1.2 主体为该节的逐字摘出
 > **段落性质声明**：本文件 §1.1 检索口径、§1.2 逐端点清单、§1.3、§2–§5 为**证据补全段落**，非 §4.1 原文，用户于 2026-11-22 追认
@@ -17,6 +17,8 @@
 提成模块存在 **2 个孤儿权限码**（在 `sys_permission` 中但后端零引用、**保持 0 绑定**），
 以及 **3 个控制器共 8 个端点完全无鉴权**（`@RequirePermission` 计数为 0）——
 其中 `commission:simulation` 权限码**已建码并绑定 5/6/8**，但后端**未消费该码**，形成「有码无注解」的悬空状态。
+
+> **2026-12-18 补记（`19e0d0c`）**：上述「8 个端点完全无鉴权」「`commission:simulation` 有码无注解」**均为历史结论**。当前三个控制器类级 `@ConditionalOnProperty` 已注释停用，8 个端点全部补 `@RequirePermission`（tier/condition 用 `commission:rule:list`/`edit`/`delete`，simulation 2 个用 `commission:simulation`），**已不是「零权限 / 全 404」状态**；详见 I187 §0.1。解封后实际运行期鉴权行为 **UNVERIFIED**。
 
 ---
 
@@ -99,6 +101,8 @@
 
 ### 3.2 无鉴权端点风险（中—高，但当前为「潜伏」而非「正在流血」）
 
+> ⚠️ **2026-12-24 状态更正（`19e0d0c`，2026-12-18）**：本节及以下「8 个端点不受任何 `@RequirePermission` 约束」「解封即裸奔」「当前 404」**均为发现时（2026-11-22 ~ 11-23）的历史结论**。当前三个控制器已**解除 `@ConditionalOnProperty` 门控**并**补齐 8 个 `@RequirePermission`**（逐条码与行号见 I187 §0.1），**不再是「零权限 / 全 404」**；解封后运行期放行/403 行为 **UNVERIFIED**（本轮未跑测试、未打开浏览器）。6.1 / 6.1.2 的「开关=false、8 端点 404」证据**仅对 2026-11-23 当时版本有效**。
+
 - 8 个端点**不受任何 `@RequirePermission` 约束** → 一旦生效，任何已登录租户用户均可调用。
 - 涉及**写操作**的有 4 个：`POST /commission/tier/batch/{ruleId}`、`DELETE /commission/tier/{id}`、`POST /commission/condition/batch/{ruleId}`、`DELETE /commission/condition/{id}`。
 - ⚠️ **当前运行期不可达（2026-11-22 复核仍成立）**：三个控制器类级均带
@@ -125,9 +129,9 @@ I187（`audit/issues/I187-commission-gated-controllers-no-auth.md`）已登记�
 
 | 项 | I187 | I199 |
 |---|---|---|
-| 8 端点无鉴权 | **原始登记**（含门控分析、404 实测、6 项风险清单、解封前置顺序） | **复核当前状态仍成立**（2026-11-22：3 控制器 `@RequirePermission` 计数仍为 0、类级 `@ConditionalOnProperty` 门控仍在、`application.yml:151-152` 仍为 `enabled: false`），**不重复登记端点本身** |
+| 8 端点无鉴权 | **原始登记**（含门控分析、404 实测、6 项风险清单、解封前置顺序；**2026-12-18 `19e0d0c` 已解封并补 8 个 `@RequirePermission`，见 §0.1**） | **历史复核已过时**：2026-11-22 的「计数 0 / 门控在 / 全 404」已于 `19e0d0c` 解除；**不重复登记端点本身**，当前状态以 I187 §0.1 为准 |
 | 2 个孤儿码（`commission:list` 1118 / `commission:settlement:audit` 1128） | **无**（已全文检索确认：I187 中 0 处提及 `commission:list` / `settlement:audit` / `1118` / `1128` / 「孤儿」） | **新增登记（I199 独占）** |
-| `commission:simulation` 悬空 | **部分涉及**（§3 建议方案步骤 2「补 `commission:simulation` 码入库」—— 当时该码尚未入库） | **补充当前状态**：`commission:simulation` 已入库（`permission_id=1631`、`permission_type='API'`）+ 已绑 role 5,6,8，但后端消费点仍为 0 → 「有码无注解」悬空状态 |
+| `commission:simulation` 悬空 | **部分涉及**（§3 建议方案步骤 2「补 `commission:simulation` 码入库」—— 当时该码尚未入库；**`19e0d0c` 后已被 `CommissionSimulationController:26/32` 消费**） | **历史状态**：已入库（`permission_id=1631`、`permission_type='API'`）+ 已绑 role 5,6,8，当时消费点 0；**`19e0d0c` 后悬空已解除** |
 
 **结论**：端点层面的问题**以 I187 为准**（更完整、含运行期证据与解封前置条件）；
 本条 I199 的**独占价值**是 2 个孤儿码的登记 + `commission:simulation` 建码后的悬空状态复核。
@@ -142,6 +146,8 @@ I187（`audit/issues/I187-commission-gated-controllers-no-auth.md`）已登记�
 | R2 | 补 `commission:tier:*` / `commission:condition:*` 权限码入库 | 数据 | 码口径拍板（角色集合） |
 | R3 | 2 个孤儿码：保留不绑定 / 标记废弃 / 删除 | 数据 | 治理决策 |
 | R4 | 运行期复核 8 个端点的鉴权实际行为 | 验证 | 需浏览器或运行期环境 |
+
+> **2026-12-24 处置状态**：R1 / R2（8 端点补 `@RequirePermission` + 对应码）已由 `19e0d0c` 落地（静态 VERIFIED；运行期 UNVERIFIED）；**R3（2 个孤儿码保留/废弃/删除）仍待治理决策，未执行**；R4（运行期复核）仍未执行。
 
 ---
 

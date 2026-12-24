@@ -267,6 +267,8 @@ commit `759fabd`（完整 hash `759fabdf68a186f4d3a29b3c03bc793d982ec831`，`fix
 
 commit `2198e87`（完整 hash `2198e8784fa153a9c22d47d5ec22535247bbbfa0`，`fix(audit): A-1 第二批 12 处 operatorName 硬编码统一为当前登录用户兜底`）：清理 **14 处 / 11 文件**，沿用 §6.7 的统一口径「优先 `body.operatorName` → `null`/空白用 `TenantContextHolder.get().getUsername()` → 仍为 `null` 用 `"system"`」。其中 `OpenPlatformEnhanceService:414`、`ThirdPartyIntegrationService:341` 的 `body` 可为 `null`，已加判空；`LbsDispatchService` 将 `cfgOpName` 提到 `jdbc.update` 之前作为参数；`CrossWarehouseService:280/287` 共用一个 `whOpName` 变量。
 
+> 📌 **commit message 与正文数字口径说明（不重写历史）**：`2198e87` 的 commit message 写「**12 处**」，而 §6.8 正文记「**14 处 / 11 文件**」——该差异源于 commit message 为**起草时的概数/笔误**，正文按逐文件清单统计；两者均**不重写历史提交信息**。按当前源码 diff 精确核对：本 commit 实际移除 **15 个 `getOrDefault("operatorName", …)` 调用点 / 11 文件**（`CrossWarehouseService:280/287` 两处共用 `whOpName`、`LbsDispatchService:749/765` 一处提为 SQL 参数），与 §6.7 后的 30 处减去本批 15 处 = 剩余 **15 处 / 6 文件**（见本节末尾清单）完全自洽。后续统计一律以本节逐文件清单与「剩余 15 处 / 6 文件」为准。
+
 **编译修复：** commit `a60db26`（完整 hash `a60db26a80daea9354742d4808ab2fffdc894cdf`，`fix(audit): 补 DrillExerciseService 的 TenantContextHolder import，修复 A-1 第二批编译错误`）——§6.7 核查时误判 `DrillExerciseService.java` 已 import `TenantContextHolder`，导致 `2198e87` 编译失败（:112 找不到符号）；`a60db26` 补 `import com.meiyetec.security.TenantContextHolder;`（:9），1 file changed, 1 insertion(+)。本批其余 10 个文件原已 import。
 
 | # | 文件 | 行（改后） | 说明 |
@@ -299,6 +301,8 @@ commit `2198e87`（完整 hash `2198e8784fa153a9c22d47d5ec22535247bbbfa0`，`fix
 | `service/ThirdPartyIntegrationService.java` | 162 | `"wxpay"` | 支付渠道语义标记，保留 |
 | `service/impl/CrossStoreInventoryServiceImpl.java` | 327 | `"system"`（`setAcceptedBy`） | 另议（:320 同类） |
 | `service/BlockchainService.java` | 129 | `"system"` | 孤立类，无调用方 |
+
+> 📌 **register 状态同步口径（建议，本轮未改 `issue-register.md`）**：`audit/issues/issue-register.md` 的 I216 行（L143）原「后端自身硬编码清单待清理」已滞后，应同步为 **「A-1 第二批（`2198e87` + `a60db26`）完成；后端剩余 15 处 / 6 文件已在 §6.8 逐条列出（含 6 处动态兜底、1 处 `"wxpay"` 语义标记、8 处字面量兜底）；C-3 待业务确认」**。以上均为静态 VERIFIED，运行期写入值仍 **UNVERIFIED**。
 
 > 状态保持 **Partial**。以上结论来自静态 grep + commit 记录；运行期实际写入值仍标 **UNVERIFIED**（本轮未跑测试、未连库）。
 

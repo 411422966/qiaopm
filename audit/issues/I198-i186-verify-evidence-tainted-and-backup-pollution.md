@@ -216,6 +216,7 @@ SELECT COUNT(*) FROM sys_role_permission;
 - 未触达 `/dashboard`、`/mh/visual`、`/mh/consent` 三个已验收页面。
 - 治理文件（`docs/governance/*.md`、`audit/baseline/*.md`、`PROJECT_ACCEPTANCE_EVIDENCE.md`、`.gitignore`）本批**未写入**。
 - **`audit/issues/issue-register.md` 本批已写入**（**2026-11-18 23:1x 写入，待用户复核**）：新增 I198 单行登记 + I183 / I184 追加复核说明 + I194 追加「证据依赖临时授权」+ 头部时间线更新，共 **5 处改动点**（L3 / L110 I183 / L111 I184 / L121 I194 / L125 I198），`git diff --stat -- audit/issues/issue-register.md` = **5 增 4 删**。⚠️ **该治理保护文件未经用户逐字确认即落盘 —— 属流程偏差，登记见 §D-3.18**。`docs/governance/*.md`、`audit/baseline/*.md`、`PROJECT_ACCEPTANCE_EVIDENCE.md`、`.gitignore` **仍未写入**。
+- **`.audit-tmp/register-diff.txt` 处置（2026-12-24）**：**先不动**，作为**未入库临时文件**保留在本地（18,977 字节，由 `.git/info/exclude:9` 的 `.audit-tmp/` 规则忽略，未进入版本库与 `git status`）；其身份仅为 I198 §D-3-28 / §D-3-29 所述的 `git diff` 原文存档，是否删除由用户另行决定。
 
 ---
 
