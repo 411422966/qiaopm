@@ -257,7 +257,9 @@ public class AiEnhanceService {
             f.setConfidence(BigDecimal.valueOf(0.8));
             f.setAlgorithm("EWMA");
             f.setBaseWindowDays(window);
-            f.setOperatorName((String) body.getOrDefault("operatorName", "system"));
+            String fcOpName = body.get("operatorName") == null ? null : body.get("operatorName").toString();
+            if (fcOpName == null || fcOpName.isBlank()) fcOpName = TenantContextHolder.get().getUsername();
+            f.setOperatorName(fcOpName == null ? "system" : fcOpName);
             forecastMapper.insert(f);
 
             Map<String, Object> entry = new LinkedHashMap<>();

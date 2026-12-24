@@ -108,7 +108,9 @@ public class DrillExerciseService {
         e.setIssuesFound((String) body.get("issuesFound"));
         e.setLessonsLearned((String) body.get("lessonsLearned"));
         e.setScore(body.get("score") == null ? null : ((Number) body.get("score")).intValue());
-        e.setOperatorName((String) body.getOrDefault("operatorName", "system"));
+        String drillOpName = body.get("operatorName") == null ? null : body.get("operatorName").toString();
+        if (drillOpName == null || drillOpName.isBlank()) drillOpName = TenantContextHolder.get().getUsername();
+        e.setOperatorName(drillOpName == null ? "system" : drillOpName);
         execMapper.updateById(e);
 
         // 更新 plan 状态

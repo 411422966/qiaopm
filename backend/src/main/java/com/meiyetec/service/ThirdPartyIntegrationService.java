@@ -338,7 +338,10 @@ public class ThirdPartyIntegrationService {
         slog.setSyncType("ORDER_PULL");
         slog.setStartTime(startTime);
         slog.setEndTime(endTime);
-        slog.setOperatorName((String) (body == null ? "system" : body.getOrDefault("operatorName", "system")));
+        String slogOpName = body == null || body.get("operatorName") == null
+                ? null : body.get("operatorName").toString();
+        if (slogOpName == null || slogOpName.isBlank()) slogOpName = TenantContextHolder.get().getUsername();
+        slog.setOperatorName(slogOpName == null ? "system" : slogOpName);
         syncLogMapper.insert(slog);
 
         // 模拟拉取：返回 1 条 demo（生产应真实调用平台 API）

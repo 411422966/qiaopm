@@ -746,6 +746,9 @@ public class LbsDispatchService {
         Long exist = jdbc.queryForObject(
                 "SELECT id FROM lbs_dispatch_config WHERE deleted=0 AND tenant_id=? AND store_id=? LIMIT 1",
                 Long.class, tenantId, sid);
+        String cfgOpName = body.get("operatorName") == null ? null : body.get("operatorName").toString();
+        if (cfgOpName == null || cfgOpName.isBlank()) cfgOpName = TenantContextHolder.get().getUsername();
+        if (cfgOpName == null) cfgOpName = "system";
         if (exist == null) {
             jdbc.update(
                     "INSERT INTO lbs_dispatch_config (tenant_id,store_id,weight_distance,weight_skill," +
@@ -759,7 +762,7 @@ public class LbsDispatchService {
                     numI(body.get("defaultServiceMinutes"), 90),
                     numI(body.get("bufferMinutes"), 15),
                     numD(body.get("minDispatchScore"), 40.0),
-                    body.getOrDefault("operatorName", "admin"));
+                    cfgOpName);
         } else {
             jdbc.update(
                     "UPDATE lbs_dispatch_config SET weight_distance=?,weight_skill=?," +

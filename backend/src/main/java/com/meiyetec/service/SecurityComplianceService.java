@@ -198,7 +198,9 @@ public class SecurityComplianceService {
         k.setKeyPreview(previewKey(keyBytes));
         k.setIvPreview(previewKey(ivBytes));
         k.setStatus("ACTIVE");
-        k.setOperatorName((String) body.getOrDefault("operatorName", "system"));
+        String keyOpName = body.get("operatorName") == null ? null : body.get("operatorName").toString();
+        if (keyOpName == null || keyOpName.isBlank()) keyOpName = TenantContextHolder.get().getUsername();
+        k.setOperatorName(keyOpName == null ? "system" : keyOpName);
         encryptionKeyMapper.insert(k);
 
         // 缓存
@@ -410,7 +412,9 @@ public class SecurityComplianceService {
         r.setMetrics(String.format("{\"total\":%d,\"critical\":%d,\"warn\":%d,\"info\":%d}",
                 total, critical, warn, info));
         r.setStatus("PENDING");
-        r.setOperatorName((String) body.getOrDefault("operatorName", "system"));
+        String rptOpName = body.get("operatorName") == null ? null : body.get("operatorName").toString();
+        if (rptOpName == null || rptOpName.isBlank()) rptOpName = TenantContextHolder.get().getUsername();
+        r.setOperatorName(rptOpName == null ? "system" : rptOpName);
         complianceReportMapper.insert(r);
 
         return Result.success("已生成", r);

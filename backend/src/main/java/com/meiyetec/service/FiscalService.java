@@ -133,7 +133,9 @@ public class FiscalService {
         ireq.setAppKey(cfg.getAppKey());
         ireq.setAppSecret(cfg.getAppSecret());
         ireq.setRequestId(requestId);
-        ireq.setOperatorName((String) body.getOrDefault("operatorName", "system"));
+        String fiscalOpName = body.get("operatorName") == null ? null : body.get("operatorName").toString();
+        if (fiscalOpName == null || fiscalOpName.isBlank()) fiscalOpName = TenantContextHolder.get().getUsername();
+        ireq.setOperatorName(fiscalOpName == null ? "system" : fiscalOpName);
         ireq.setRemark((String) body.getOrDefault("remark", ""));
         ireq.setItems(extractItems(body));
 

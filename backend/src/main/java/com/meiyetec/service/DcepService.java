@@ -284,7 +284,9 @@ public class DcepService {
         order.setPayerPhone((String) body.get("payerPhone"));
         order.setStatus(1);
         order.setExpireAt(LocalDateTime.now().plusMinutes(15));
-        order.setOperatorName((String) body.getOrDefault("operatorName", "admin"));
+        String dcepOpName = body.get("operatorName") == null ? null : body.get("operatorName").toString();
+        if (dcepOpName == null || dcepOpName.isBlank()) dcepOpName = TenantContextHolder.get().getUsername();
+        order.setOperatorName(dcepOpName == null ? "system" : dcepOpName);
         orderMapper.insert(order);
 
         // 调用通道 prePay（依据 app.dcep.mode + 通道 envMode）

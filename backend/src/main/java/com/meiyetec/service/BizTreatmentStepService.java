@@ -202,7 +202,9 @@ public class BizTreatmentStepService {
         log.setProductQty(step.getProductQty());
         log.setOperatorId(body.get("operatorId") == null ? null
                 : ((Number) body.get("operatorId")).longValue());
-        log.setOperatorName((String) body.getOrDefault("operatorName", "admin"));
+        String stepOpName = body.get("operatorName") == null ? null : body.get("operatorName").toString();
+        if (stepOpName == null || stepOpName.isBlank()) stepOpName = TenantContextHolder.get().getUsername();
+        log.setOperatorName(stepOpName == null ? "system" : stepOpName);
         log.setRemark((String) body.get("remark"));
         log.setStartedAt(LocalDateTime.now());
 

@@ -117,7 +117,9 @@ public class OpenPlatformEnhanceService {
         s.setTimeoutSeconds(body.get("timeoutSeconds") == null ? 10
                 : ((Number) body.get("timeoutSeconds")).intValue());
         s.setDescription((String) body.get("description"));
-        s.setOperatorName((String) body.getOrDefault("operatorName", "admin"));
+        String subOpName = body.get("operatorName") == null ? null : body.get("operatorName").toString();
+        if (subOpName == null || subOpName.isBlank()) subOpName = TenantContextHolder.get().getUsername();
+        s.setOperatorName(subOpName == null ? "system" : subOpName);
         s.setSuccessCount(0L);
         s.setFailureCount(0L);
         subMapper.insert(s);
@@ -411,7 +413,10 @@ public class OpenPlatformEnhanceService {
         a.setNewSecretPrefix(newSecret.substring(0, 8));
         a.setSecretHash(sha256Hex(newSecret));
         a.setAction("ROTATE");
-        a.setOperatorName((String) body.getOrDefault("operatorName", "admin"));
+        String rotOpName = body == null || body.get("operatorName") == null
+                ? null : body.get("operatorName").toString();
+        if (rotOpName == null || rotOpName.isBlank()) rotOpName = TenantContextHolder.get().getUsername();
+        a.setOperatorName(rotOpName == null ? "system" : rotOpName);
         auditMapper.insert(a);
 
         Map<String, Object> data = new HashMap<>();

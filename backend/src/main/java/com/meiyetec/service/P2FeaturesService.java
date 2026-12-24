@@ -242,7 +242,9 @@ public class P2FeaturesService {
         inv.setInviteReward(BigDecimal.ZERO);
         inv.setInviteeReward(BigDecimal.ZERO);
         inv.setRewardStatus("PENDING");
-        inv.setOperatorName((String) body.getOrDefault("operatorName", "system"));
+        String invOpName = body.get("operatorName") == null ? null : body.get("operatorName").toString();
+        if (invOpName == null || invOpName.isBlank()) invOpName = TenantContextHolder.get().getUsername();
+        inv.setOperatorName(invOpName == null ? "system" : invOpName);
         invitationMapper.insert(inv);
         return Result.success("邀请已生成", inv);
     }
@@ -393,7 +395,9 @@ public class P2FeaturesService {
         exp.setTargetMetric((String) body.get("targetMetric"));
         exp.setSampleSize((Integer) body.getOrDefault("sampleSize", 0));
         exp.setConfidenceLevel(new BigDecimal(body.getOrDefault("confidenceLevel", "95.00").toString()));
-        exp.setOperatorName((String) body.getOrDefault("operatorName", "admin"));
+        String expOpName = body.get("operatorName") == null ? null : body.get("operatorName").toString();
+        if (expOpName == null || expOpName.isBlank()) expOpName = TenantContextHolder.get().getUsername();
+        exp.setOperatorName(expOpName == null ? "system" : expOpName);
         experimentMapper.insert(exp);
 
         // 默认 2 个变体

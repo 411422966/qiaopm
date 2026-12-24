@@ -277,14 +277,17 @@ public class CrossWarehouseService {
         t.setTransferNo("TR" + System.currentTimeMillis()
                 + UUID.randomUUID().toString().substring(0, 4).toUpperCase());
         t.setStatus("PENDING");
-        t.setOperatorName((String) body.getOrDefault("operatorName", "system"));
+        String whOpName = body.get("operatorName") == null ? null : body.get("operatorName").toString();
+        if (whOpName == null || whOpName.isBlank()) whOpName = TenantContextHolder.get().getUsername();
+        if (whOpName == null) whOpName = "system";
+        t.setOperatorName(whOpName);
         t.setRemark("采纳智能调拨建议 #" + id);
         transferMapper.insert(t);
 
         // 标记已采纳
         s.setAccepted(1);
         s.setAcceptedAt(LocalDateTime.now());
-        s.setAcceptedBy((String) body.getOrDefault("operatorName", "system"));
+        s.setAcceptedBy(whOpName);
         s.setResultTransferId(t.getId());
         suggestionMapper.updateById(s);
 
