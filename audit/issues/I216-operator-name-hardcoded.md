@@ -218,3 +218,48 @@ entity.setOperatorName(opName == null ? "system" : opName);
 
 **C-3（待决策）：** `technician/evaluation.vue:169` 的「操作人」手填框。数据层已由 B 批第 5 处修好（后端用 `isBlank()`，空串也会兜底），剩余为 UX 问题：手填是业务需要（代他人评定）还是历史遗留？三选一：A 保留但默认值为当前用户 / B 改为只读展示当前用户 / C 移除表单项。
 
+### 6.7 后端硬编码清理 A-1 第一批（2026-12-23）
+
+commit `759fabd`（完整 hash `759fabdf68a186f4d3a29b3c03bc793d982ec831`，`fix(audit): 7 个后端服务 operatorName 硬编码统一为当前登录用户兜底`）：清理 §6.4 中 7 个后端文件的 **11 处** `body.getOrDefault("operatorName", "admin")`，统一为「优先 `body.operatorName` → `null`/空白用 `TenantContextHolder.get().getUsername()` → 仍为 `null` 用 `"system"`」。7 个文件原本均已 import `TenantContextHolder`，未新增 import，未改其他逻辑。
+
+| # | 文件 | 行（改后） | 方法 |
+|---|---|---|---|
+| 1 | `controller/StockController.java` | 499 / 587 / 682 | `inbound` / `doOutbound` / `check`（`operatorId = 1L` 未动） |
+| 2 | `service/MarketingAutomationService.java` | 186 / 442 | `createTask` / `createJourney` |
+| 3 | `service/ReviewAnalysisService.java` | 361 / 400 | `createImprovement` / `transit`（下游 `writeLog:570` 已有 `null→"system"`） |
+| 4 | `service/FollowUpClosureService.java` | 83 / 286 | `createTouch` / `reopen`（下游 `writeNote:327` 已有 `null→"system"`） |
+| 5 | `service/P3EcosystemService.java` | 333 / 550 | `createApp` / `sendCommand` |
+| 6 | `service/RfmService.java` | 356 | `createSegment` |
+| 7 | `service/P1RemainingService.java` | 75 | `createDispatch` |
+
+**明确不改：**
+- `ReviewAnalysisService:498` `body.put("operatorName", "system-auto")` —— 低分评价自动触发生成改进任务的有意语义标记，保留。
+- `StockController:497-498 / 585-586 / 679-680` 的 `operatorId = 1L` —— 本批不改，另议。
+
+**待单独授权（命中已验收页面，按「用户已验证通过的页面」规则不主动修改）：**
+- `ConsentAndDrugDeviceService:166`（`"admin"`，`POST /mh/consent/sign`）、`:503`（`"doctor"`，`POST /mh/drug-device/usage`）—— 类级 `@RequestMapping("/mh")`，前端由 `views/mh/consent.vue:1167` 调用，命中 `/mh/consent`。
+- `VisualArchiveService:100 / 372 / 473 / 582` —— 类级 `@RequestMapping("/mh/visual")`（:34），命中 `/mh/visual`（其中 :473 为 `POST /mh/visual/consent`）。
+
+**静态 grep 复核（`backend/src/main/java`，`getOrDefault("operatorName"`）：当前剩余 30 处 / 16 文件**，其中 6 处为 `BlockchainController` 的 `currentUser()` 动态兜底（非硬编码），其余 24 处仍是字面量兜底：
+
+| 文件 | 行 | 兜底字面量 | 备注 |
+|---|---|---|---|
+| `service/VisualArchiveService.java` | 100 / 372 / 473 / 582 | `"admin"` / `"system"` / `"admin"` / `"system"` | ⚠️ `/mh/visual` 已验收页，待授权 |
+| `service/FiscalService.java` | 136 | `"system"` | 可改 |
+| `service/ConsentAndDrugDeviceService.java` | 166 / 503 | `"admin"` / `"doctor"` | ⚠️ `/mh/consent` 已验收页，待授权 |
+| `service/AiEnhanceService.java` | 260 | `"system"` | 可改 |
+| `service/OpenPlatformEnhanceService.java` | 120 / 414 | `"admin"` / `"admin"` | 可改 |
+| `service/LbsDispatchService.java` | 762 | `"admin"` | 可改 |
+| `service/P2FeaturesService.java` | 245 / 396 | `"system"` / `"admin"` | 可改 |
+| `service/impl/CrossStoreInventoryServiceImpl.java` | 327 | `"system"`（`setAcceptedBy`） | 可改 |
+| `service/DcepService.java` | 287 | `"admin"` | 可改 |
+| `controller/BlockchainController.java` | 35 / 50 / 63 / 75 / 86 / 98 | `currentUser()` | ✅ 已是 `TenantContextHolder.get().getUsername()` 动态兜底（:196-202），无需改 |
+| `service/BlockchainService.java` | 129 | `"system"` | 可改 |
+| `service/ThirdPartyIntegrationService.java` | 162 / 341 | `"wxpay"` / `"system"` | :162 语义待确认（支付渠道标记） |
+| `service/SecurityComplianceService.java` | 201 / 413 | `"system"` / `"system"` | 可改 |
+| `service/DrillExerciseService.java` | 111 | `"system"` | 可改 |
+| `service/CrossWarehouseService.java` | 280 / 287 | `"system"` / `"system"`（:287 `setAcceptedBy`） | 可改 |
+| `service/BizTreatmentStepService.java` | 205 | `"admin"` | 可改 |
+
+> 上表按 2026-12-23 静态 grep 得到，为当前穷举清单；`A-1` 后续批次以「可改」项为范围，已验收页两项须单独授权。仍标 **运行期行为 UNVERIFIED**（本轮未跑测试、未连库）。
+
