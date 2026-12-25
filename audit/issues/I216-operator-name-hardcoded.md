@@ -1,6 +1,6 @@
 # I216 — 前端多处硬编码 operatorName，覆盖后端本已正确的兜底
 
-> **状态**：**Partial**（A/B/C-1/C-2 完成；C-3 待业务确认；后端自身硬编码清单待清理，另议项 `CrossStoreInventoryServiceImpl:320/327` 已于 `c2a5fc1` 修复，剩余 14 处 / 5 文件见 §6.9）
+> **状态**：**Partial**（A/B/C-1/C-2 完成；C-3 待业务确认；已验收页链路已获用户授权并完成 `29e5cd3`；后端剩余 8 处 / 3 文件见 §6.10）
 > **严重度**：**P2**（不报错、不产生 500；但会把错误的人员姓名写入业务表，属于数据质量问题）
 > **发现日期**：2026-12-23（T-11 清理轮次中顺带发现）
 > **登记人**：Cursor
@@ -236,17 +236,17 @@ commit `759fabd`（完整 hash `759fabdf68a186f4d3a29b3c03bc793d982ec831`，`fix
 - `ReviewAnalysisService:498` `body.put("operatorName", "system-auto")` —— 低分评价自动触发生成改进任务的有意语义标记，保留。
 - `StockController:497-498 / 585-586 / 679-680` 的 `operatorId = 1L` —— 本批不改，另议。
 
-**待单独授权（命中已验收页面，按「用户已验证通过的页面」规则不主动修改）：**
-- `ConsentAndDrugDeviceService:166`（`"admin"`，`POST /mh/consent/sign`）、`:503`（`"doctor"`，`POST /mh/drug-device/usage`）—— 类级 `@RequestMapping("/mh")`，前端由 `views/mh/consent.vue:1167` 调用，命中 `/mh/consent`。
-- `VisualArchiveService:100 / 372 / 473 / 582` —— 类级 `@RequestMapping("/mh/visual")`（:34），命中 `/mh/visual`（其中 :473 为 `POST /mh/visual/consent`）。
+**原待单独授权（命中已验收页面，已获用户明确授权并通过 `29e5cd3` 完成，见 §6.10；按「用户已验证通过的页面」规则此前不主动修改）：**
+- `ConsentAndDrugDeviceService:166`（原 `"admin"`，`POST /mh/consent/sign`）、`:503`（原 `"doctor"`，`POST /mh/drug-device/usage`）—— 类级 `@RequestMapping("/mh")`，前端由 `views/mh/consent.vue:1167` 调用，命中 `/mh/consent`；✅ 已修，不保留 `"doctor"` 字面量。
+- `VisualArchiveService:100 / 372 / 473 / 582` —— 类级 `@RequestMapping("/mh/visual")`（:34），命中 `/mh/visual`（其中 :473 为 `POST /mh/visual/consent`）；✅ 已修。
 
-**静态 grep 复核（`backend/src/main/java`，`getOrDefault("operatorName"`）：§6.7 完成时剩余 30 处 / 16 文件**，其中 6 处为 `BlockchainController` 的 `currentUser()` 动态兜底（非硬编码），其余 24 处仍是字面量兜底。**⚠️ 下表为 2026-12-23 快照，已因 §6.8（A-1 第二批）过时；当前剩余以 §6.8 末尾清单为准。**
+**静态 grep 复核（`backend/src/main/java`，`getOrDefault("operatorName"`）：§6.7 完成时剩余 30 处 / 16 文件**，其中 6 处为 `BlockchainController` 的 `currentUser()` 动态兜底（非硬编码），其余 24 处仍是字面量兜底。**⚠️ 下表为 2026-12-23 快照，已因 §6.8/§6.9/§6.10 过时；当前剩余以 §6.10 清单为准。**
 
 | 文件 | 行 | 兜底字面量 | 备注 |
 |---|---|---|---|
-| `service/VisualArchiveService.java` | 100 / 372 / 473 / 582 | `"admin"` / `"system"` / `"admin"` / `"system"` | ⚠️ `/mh/visual` 已验收页，待授权 |
+| `service/VisualArchiveService.java` | 100 / 372 / 473 / 582 | `"admin"` / `"system"` / `"admin"` / `"system"` | ✅ 已于 `29e5cd3` 修复（见 §6.10） |
 | `service/FiscalService.java` | 136 | `"system"` | ✅ 已在 §6.8 清理 |
-| `service/ConsentAndDrugDeviceService.java` | 166 / 503 | `"admin"` / `"doctor"` | ⚠️ `/mh/consent` 已验收页，待授权 |
+| `service/ConsentAndDrugDeviceService.java` | 166 / 503 | `"admin"` / `"doctor"` | ✅ 已于 `29e5cd3` 修复（见 §6.10） |
 | `service/AiEnhanceService.java` | 260 | `"system"` | ✅ 已在 §6.8 清理 |
 | `service/OpenPlatformEnhanceService.java` | 120 / 414 | `"admin"` / `"admin"` | ✅ 已在 §6.8 清理 |
 | `service/LbsDispatchService.java` | 762 | `"admin"` | ✅ 已在 §6.8 清理 |
@@ -290,12 +290,12 @@ commit `2198e87`（完整 hash `2198e8784fa153a9c22d47d5ec22535247bbbfa0`，`fix
 - `service/ThirdPartyIntegrationService.java:162` `"wxpay"` —— 支付渠道语义标记，保留。
 - `ReviewAnalysisService:498` `"system-auto"`、`StockController` 的 `operatorId = 1L` 仍维持 §6.7 结论。
 
-**当前静态 grep 复核（2026-12-24，`backend/src/main/java`，`getOrDefault("operatorName"`）：剩余 15 处 / 6 文件**，含 6 处 `BlockchainController` 动态兜底、1 处 `"wxpay"` 语义标记、8 处字面量兜底（**已因 `c2a5fc1` 过时，当前剩余以 §6.9 清单为准**）：
+**当前静态 grep 复核（2026-12-24，`backend/src/main/java`，`getOrDefault("operatorName"`）：剩余 15 处 / 6 文件**，含 6 处 `BlockchainController` 动态兜底、1 处 `"wxpay"` 语义标记、8 处字面量兜底（**已因 `c2a5fc1` / `29e5cd3` 过时，当前剩余以 §6.10 清单为准**）：
 
 | 文件 | 行 | 兜底字面量 | 备注 |
 |---|---|---|---|
-| `service/VisualArchiveService.java` | 100 / 372 / 473 / 582 | `"admin"` / `"system"` / `"admin"` / `"system"` | ⚠️ `/mh/visual` 已验收页，待单独授权 |
-| `service/ConsentAndDrugDeviceService.java` | 166 / 503 | `"admin"` / `"doctor"` | ⚠️ `/mh/consent` 已验收页，待单独授权 |
+| `service/VisualArchiveService.java` | 100 / 372 / 473 / 582 | `"admin"` / `"system"` / `"admin"` / `"system"` | ✅ 已于 `29e5cd3` 修复（见 §6.10） |
+| `service/ConsentAndDrugDeviceService.java` | 166 / 503 | `"admin"` / `"doctor"` | ✅ 已于 `29e5cd3` 修复（见 §6.10） |
 | `controller/BlockchainController.java` | 35 / 50 / 63 / 75 / 86 / 98 | `currentUser()` | ✅ 已是 `TenantContextHolder.get().getUsername()` 动态兜底（:196-202），无需改 |
 | `service/ThirdPartyIntegrationService.java` | 162 | `"wxpay"` | 支付渠道语义标记，保留 |
 | `service/impl/CrossStoreInventoryServiceImpl.java` | 327 | `"system"`（`setAcceptedBy`） | ✅ 已于 `c2a5fc1` 修复（见 §6.9） |
@@ -309,17 +309,40 @@ commit `c2a5fc1`（完整 hash `c2a5fc12874f1c76b8fcdd077de9b627d36a555b`，`fix
 - `t.setOperatorName(operatorName)` 与 `s.setAcceptedBy(operatorName)` 共用该变量；顺带修复 `body == null` 时原 `:327` `body.getOrDefault(...)` 的 NPE（Controller `@RequestBody(required = false)` 允许空 body）。
 - `receiveTransfer` 的 `:578-579` 维持原样（超出本次目标范围）。
 
-**当前静态 grep 复核（2026-12-25，`backend/src/main/java`，`getOrDefault("operatorName"`）：剩余 14 处 / 5 文件**，含 6 处 `BlockchainController` 动态兜底、1 处 `"wxpay"` 语义标记、7 处字面量兜底（`VisualArchiveService` 4 处 + `ConsentAndDrugDeviceService` 2 处命中已验收页、`BlockchainService` 1 处孤立类）：
+**当前静态 grep 复核（2026-12-25，`backend/src/main/java`，`getOrDefault("operatorName"`）：剩余 14 处 / 5 文件**，含 6 处 `BlockchainController` 动态兜底、1 处 `"wxpay"` 语义标记、7 处字面量兜底（**已因 `29e5cd3` 过时，当前剩余以 §6.10 清单为准**）：
 
 | 文件 | 行 | 兜底字面量 | 备注 |
 |---|---|---|---|
-| `service/VisualArchiveService.java` | 100 / 372 / 473 / 582 | `"admin"` / `"system"` / `"admin"` / `"system"` | ⚠️ `/mh/visual` 已验收页，待单独授权 |
-| `service/ConsentAndDrugDeviceService.java` | 166 / 503 | `"admin"` / `"doctor"` | ⚠️ `/mh/consent` 已验收页，待单独授权 |
+| `service/VisualArchiveService.java` | 100 / 372 / 473 / 582 | `"admin"` / `"system"` / `"admin"` / `"system"` | ✅ 已于 `29e5cd3` 修复（见 §6.10） |
+| `service/ConsentAndDrugDeviceService.java` | 166 / 503 | `"admin"` / `"doctor"` | ✅ 已于 `29e5cd3` 修复（见 §6.10） |
 | `controller/BlockchainController.java` | 35 / 50 / 63 / 75 / 86 / 98 | `currentUser()` | ✅ 已是 `TenantContextHolder.get().getUsername()` 动态兜底（:196-202），无需改 |
 | `service/ThirdPartyIntegrationService.java` | 162 | `"wxpay"` | 支付渠道语义标记，保留 |
 | `service/BlockchainService.java` | 129 | `"system"` | 孤立类，无调用方 |
 
-> 📌 **register 状态同步口径（建议，本轮未改 `issue-register.md`）**：`audit/issues/issue-register.md` 的 I216 行（L143）原「后端自身硬编码清单待清理」已滞后，应同步为 **「A-1 第二批（`2198e87` + `a60db26`）+ 另议项（`c2a5fc1`）完成；后端剩余 14 处 / 5 文件已在 §6.9 逐条列出（含 6 处动态兜底、1 处 `"wxpay"` 语义标记、7 处字面量兜底）；C-3 待业务确认」**。以上均为静态 VERIFIED，运行期写入值仍 **UNVERIFIED**。
+### 6.10 已验收页链路：VisualArchiveService 4 处 + ConsentAndDrugDeviceService 2 处（commit `29e5cd3`，2026-12-25）
+
+用户明确授权修改已验收页（`/mh/visual`、`/mh/consent`）链路中的 `operatorName` 兜底。commit `29e5cd3`（完整 hash `29e5cd394c3c0d62aacf9cea6258ef189244c146`，`fix(mh): 已验收页链路 operatorName 兜底统一改为当前登录用户（VisualArchive 4 处 + ConsentAndDrugDevice 2 处）`）：2 files changed, 42 insertions(+), 6 deletions(-)，沿用统一口径「优先 `body.operatorName` → `null`/空白用 `TenantContextHolder.get().getUsername()` → 仍为 `null` 用 `"system"`」，两文件原已 import `TenantContextHolder`（各自 `:9`），无需新增 import，不改其余逻辑。
+
+| 文件 | 行（改前） | 方法 / 路由 | 原兜底值 |
+|---|---|---|---|
+| `service/VisualArchiveService.java` | 100 | `createArchive` / `POST /mh/visual/archive` | `"admin"` |
+| `service/VisualArchiveService.java` | 372 | `createCompare` / `POST /mh/visual/compare` | `"system"` |
+| `service/VisualArchiveService.java` | 473 | `signConsent` / `POST /mh/visual/consent` | `"admin"` |
+| `service/VisualArchiveService.java` | 582 | `applyWithdraw` / `POST /mh/visual/withdraw` | `"system"` |
+| `service/ConsentAndDrugDeviceService.java` | 166 | `sign` / `POST /mh/consent/sign` | `"admin"` |
+| `service/ConsentAndDrugDeviceService.java` | 503 | `recordUsage` / `POST /mh/drug-device/usage` | `"doctor"`（**不保留医生字面量**，医生身份由 `doctorId` / `doctorName` / `doctorLicenseNo` 独立字段承载） |
+
+**当前静态 grep 复核（2026-12-25，`backend/src/main/java`，`getOrDefault("operatorName"`）：剩余 8 处 / 3 文件**，含 6 处 `BlockchainController` 动态兜底、1 处 `"wxpay"` 语义标记、1 处 `"system"` 字面量兜底（孤立类）：
+
+| 文件 | 行 | 兜底字面量 | 备注 |
+|---|---|---|---|
+| `controller/BlockchainController.java` | 35 / 50 / 63 / 75 / 86 / 98 | `currentUser()` | ✅ 已是 `TenantContextHolder.get().getUsername()` 动态兜底（:196-202），无需改 |
+| `service/ThirdPartyIntegrationService.java` | 162 | `"wxpay"` | 支付渠道语义标记，保留 |
+| `service/BlockchainService.java` | 129 | `"system"` | 孤立类，无调用方 |
+
+> ⚠️ **范围外备注**：`ConsentAndDrugDeviceService.java:377`（`POST /mh/drug-device/batch`）的 `b.setOperatorName(b.getOperatorName() == null ? "admin" : b.getOperatorName())` 为实体字段硬编码，非 `getOrDefault("operatorName", ...)`，**不在本次 6 处范围、仍未改**；同文件 `:136` 与 `VisualArchiveService.java:75` 的 `storeId` 默认 `1L` 亦不在本条范围。
+
+> 📌 **register 状态同步口径（建议，本轮未改 `issue-register.md`）**：`audit/issues/issue-register.md` 的 I216 行（L143）应同步为 **「A-1 第二批（`2198e87` + `a60db26`）+ 另议项（`c2a5fc1`）+ 已验收页链路（`29e5cd3`）完成；后端剩余 8 处 / 3 文件已在 §6.10 逐条列出（含 6 处动态兜底、1 处 `"wxpay"` 语义标记、1 处孤立类 `"system"`）；C-3 待业务确认」**。以上均为静态 VERIFIED，运行期写入值仍 **UNVERIFIED**。
 
 > 状态保持 **Partial**。以上结论来自静态 grep + commit 记录；运行期实际写入值仍标 **UNVERIFIED**（本轮未跑测试、未连库）。
 
