@@ -163,7 +163,13 @@ public class ConsentAndDrugDeviceService {
         sig.setStatus(1);
         sig.setSignIp((String) body.get("signIp"));
         sig.setSignDevice((String) body.get("signDevice"));
-        sig.setOperatorName((String) body.getOrDefault("operatorName", "admin"));
+        String signOpName = body == null || body.get("operatorName") == null
+                ? null : body.get("operatorName").toString();
+        if (signOpName == null || signOpName.isBlank()) {
+            signOpName = TenantContextHolder.get().getUsername();
+        }
+        if (signOpName == null) signOpName = "system";
+        sig.setOperatorName(signOpName);
         consentSigMapper.insert(sig);
 
         Map<String, Object> data = new HashMap<>();
@@ -500,7 +506,13 @@ public class ConsentAndDrugDeviceService {
         u.setSerialNo((String) body.get("serialNo"));
         u.setUsedAt(LocalDateTime.now());
         u.setStatus(1);
-        u.setOperatorName((String) body.getOrDefault("operatorName", "doctor"));
+        String usageOpName = body == null || body.get("operatorName") == null
+                ? null : body.get("operatorName").toString();
+        if (usageOpName == null || usageOpName.isBlank()) {
+            usageOpName = TenantContextHolder.get().getUsername();
+        }
+        if (usageOpName == null) usageOpName = "system";
+        u.setOperatorName(usageOpName);
         usageMapper.insert(u);
 
         // 扣减库存

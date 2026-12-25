@@ -97,7 +97,13 @@ public class VisualArchiveService {
         a.setPhotographerId(body.get("photographerId") == null ? null : ((Number) body.get("photographerId")).longValue());
         a.setPhotographerName((String) body.get("photographerName"));
         a.setRemark((String) body.get("remark"));
-        a.setOperatorName((String) body.getOrDefault("operatorName", "admin"));
+        String archiveOpName = body == null || body.get("operatorName") == null
+                ? null : body.get("operatorName").toString();
+        if (archiveOpName == null || archiveOpName.isBlank()) {
+            archiveOpName = TenantContextHolder.get().getUsername();
+        }
+        if (archiveOpName == null) archiveOpName = "system";
+        a.setOperatorName(archiveOpName);
 
         // AI 自动分析（AI-006：优先真实模型，降级确定性算法）
         if (Boolean.TRUE.equals(body.get("analyzeNow"))) {
@@ -369,7 +375,13 @@ public class VisualArchiveService {
         c.setImprovementAreas((String) diffResult.get("improvement"));
         c.setRegressionAreas((String) diffResult.get("regression"));
         c.setModelVersion("AI-VISION-V1-DEMO");
-        c.setOperatorName((String) body.getOrDefault("operatorName", "system"));
+        String compareOpName = body == null || body.get("operatorName") == null
+                ? null : body.get("operatorName").toString();
+        if (compareOpName == null || compareOpName.isBlank()) {
+            compareOpName = TenantContextHolder.get().getUsername();
+        }
+        if (compareOpName == null) compareOpName = "system";
+        c.setOperatorName(compareOpName);
         compareMapper.insert(c);
         return Result.success("已对比", c);
     }
@@ -470,7 +482,13 @@ public class VisualArchiveService {
         c.setEffectiveAt(LocalDateTime.now());
         c.setConsentDocUrl((String) body.get("consentDocUrl"));
         c.setRevoked(0);
-        c.setOperatorName((String) body.getOrDefault("operatorName", "admin"));
+        String consentOpName = body == null || body.get("operatorName") == null
+                ? null : body.get("operatorName").toString();
+        if (consentOpName == null || consentOpName.isBlank()) {
+            consentOpName = TenantContextHolder.get().getUsername();
+        }
+        if (consentOpName == null) consentOpName = "system";
+        c.setOperatorName(consentOpName);
         consentMapper.insert(c);
         return Result.success("已签署", c);
     }
@@ -579,7 +597,13 @@ public class VisualArchiveService {
         w.setTargetIds((String) body.get("targetIds"));
         w.setReason((String) body.get("reason"));
         w.setStatus(1);
-        w.setOperatorName((String) body.getOrDefault("operatorName", "system"));
+        String withdrawOpName = body == null || body.get("operatorName") == null
+                ? null : body.get("operatorName").toString();
+        if (withdrawOpName == null || withdrawOpName.isBlank()) {
+            withdrawOpName = TenantContextHolder.get().getUsername();
+        }
+        if (withdrawOpName == null) withdrawOpName = "system";
+        w.setOperatorName(withdrawOpName);
         withdrawMapper.insert(w);
         return Result.success("已提交撤回申请", w);
     }
