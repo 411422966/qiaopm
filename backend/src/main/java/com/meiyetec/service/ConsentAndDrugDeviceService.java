@@ -380,7 +380,12 @@ public class ConsentAndDrugDeviceService {
         b.setUsedQty(0);
         b.setRemainingQty(b.getInboundQty() == null ? 0 : b.getInboundQty());
         b.setStatus(1);
-        b.setOperatorName(b.getOperatorName() == null ? "admin" : b.getOperatorName());
+        String batchOpName = b.getOperatorName();
+        if (batchOpName == null || batchOpName.isBlank()) {
+            batchOpName = TenantContextHolder.get().getUsername();
+        }
+        if (batchOpName == null) batchOpName = "system";
+        b.setOperatorName(batchOpName);
         batchMapper.insert(b);
 
         Map<String, Object> data = new HashMap<>();
