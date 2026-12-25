@@ -1,6 +1,6 @@
 # I216 — 前端多处硬编码 operatorName，覆盖后端本已正确的兜底
 
-> **状态**：**Partial**（A/B/C-1/C-2 完成；C-3 待业务确认；后端自身硬编码清单待清理）
+> **状态**：**Partial**（A/B/C-1/C-2 完成；C-3 待业务确认；后端自身硬编码清单待清理，另议项 `CrossStoreInventoryServiceImpl:320/327` 已于 `c2a5fc1` 修复，剩余 14 处 / 5 文件见 §6.9）
 > **严重度**：**P2**（不报错、不产生 500；但会把错误的人员姓名写入业务表，属于数据质量问题）
 > **发现日期**：2026-12-23（T-11 清理轮次中顺带发现）
 > **登记人**：Cursor
@@ -251,7 +251,7 @@ commit `759fabd`（完整 hash `759fabdf68a186f4d3a29b3c03bc793d982ec831`，`fix
 | `service/OpenPlatformEnhanceService.java` | 120 / 414 | `"admin"` / `"admin"` | ✅ 已在 §6.8 清理 |
 | `service/LbsDispatchService.java` | 762 | `"admin"` | ✅ 已在 §6.8 清理 |
 | `service/P2FeaturesService.java` | 245 / 396 | `"system"` / `"admin"` | ✅ 已在 §6.8 清理 |
-| `service/impl/CrossStoreInventoryServiceImpl.java` | 327 | `"system"`（`setAcceptedBy`） | §6.8 跳过，另议 |
+| `service/impl/CrossStoreInventoryServiceImpl.java` | 327 | `"system"`（`setAcceptedBy`） | ✅ 已于 `c2a5fc1` 修复（见 §6.9） |
 | `service/DcepService.java` | 287 | `"admin"` | ✅ 已在 §6.8 清理 |
 | `controller/BlockchainController.java` | 35 / 50 / 63 / 75 / 86 / 98 | `currentUser()` | ✅ 已是 `TenantContextHolder.get().getUsername()` 动态兜底（:196-202），无需改 |
 | `service/BlockchainService.java` | 129 | `"system"` | §6.8 跳过（孤立类，无调用方） |
@@ -285,13 +285,12 @@ commit `2198e87`（完整 hash `2198e8784fa153a9c22d47d5ec22535247bbbfa0`，`fix
 | 10 | `service/CrossWarehouseService.java` | 280 / 290 | `acceptSuggestion`（`t.setOperatorName` 与 `s.setAcceptedBy` 共用 `whOpName`） |
 | 11 | `service/BizTreatmentStepService.java` | 205 | `logStep` |
 
-**明确跳过（本批未改）：**
-- `service/impl/CrossStoreInventoryServiceImpl.java:320/327` —— 需新增 import 且该类为纯 Service impl（tenantId 由 Controller 传入），另议。
+**明确跳过（本批未改；`CrossStoreInventoryServiceImpl` 已于 `c2a5fc1` 清理，见 §6.9）：**
 - `service/BlockchainService.java:129` —— 无注解、无调用方的孤立类；实际链路走 `BlockchainBusinessServiceImpl:206`（已有 `null→"system"`）+ `BlockchainController.currentUser()`。
 - `service/ThirdPartyIntegrationService.java:162` `"wxpay"` —— 支付渠道语义标记，保留。
 - `ReviewAnalysisService:498` `"system-auto"`、`StockController` 的 `operatorId = 1L` 仍维持 §6.7 结论。
 
-**当前静态 grep 复核（2026-12-24，`backend/src/main/java`，`getOrDefault("operatorName"`）：剩余 15 处 / 6 文件**，含 6 处 `BlockchainController` 动态兜底、1 处 `"wxpay"` 语义标记、8 处字面量兜底：
+**当前静态 grep 复核（2026-12-24，`backend/src/main/java`，`getOrDefault("operatorName"`）：剩余 15 处 / 6 文件**，含 6 处 `BlockchainController` 动态兜底、1 处 `"wxpay"` 语义标记、8 处字面量兜底（**已因 `c2a5fc1` 过时，当前剩余以 §6.9 清单为准**）：
 
 | 文件 | 行 | 兜底字面量 | 备注 |
 |---|---|---|---|
@@ -299,10 +298,28 @@ commit `2198e87`（完整 hash `2198e8784fa153a9c22d47d5ec22535247bbbfa0`，`fix
 | `service/ConsentAndDrugDeviceService.java` | 166 / 503 | `"admin"` / `"doctor"` | ⚠️ `/mh/consent` 已验收页，待单独授权 |
 | `controller/BlockchainController.java` | 35 / 50 / 63 / 75 / 86 / 98 | `currentUser()` | ✅ 已是 `TenantContextHolder.get().getUsername()` 动态兜底（:196-202），无需改 |
 | `service/ThirdPartyIntegrationService.java` | 162 | `"wxpay"` | 支付渠道语义标记，保留 |
-| `service/impl/CrossStoreInventoryServiceImpl.java` | 327 | `"system"`（`setAcceptedBy`） | 另议（:320 同类） |
+| `service/impl/CrossStoreInventoryServiceImpl.java` | 327 | `"system"`（`setAcceptedBy`） | ✅ 已于 `c2a5fc1` 修复（见 §6.9） |
 | `service/BlockchainService.java` | 129 | `"system"` | 孤立类，无调用方 |
 
-> 📌 **register 状态同步口径（建议，本轮未改 `issue-register.md`）**：`audit/issues/issue-register.md` 的 I216 行（L143）原「后端自身硬编码清单待清理」已滞后，应同步为 **「A-1 第二批（`2198e87` + `a60db26`）完成；后端剩余 15 处 / 6 文件已在 §6.8 逐条列出（含 6 处动态兜底、1 处 `"wxpay"` 语义标记、8 处字面量兜底）；C-3 待业务确认」**。以上均为静态 VERIFIED，运行期写入值仍 **UNVERIFIED**。
+### 6.9 另议项：CrossStoreInventoryServiceImpl:320/327（commit `c2a5fc1`，2026-12-25）
+
+commit `c2a5fc1`（完整 hash `c2a5fc12874f1c76b8fcdd077de9b627d36a555b`，`fix(stock): CrossStoreInventoryServiceImpl 采纳建议操作人兜底改为当前登录用户，修复 body null NPE`）：将原 §6.8「明确跳过」的 `service/impl/CrossStoreInventoryServiceImpl.java:320/327`（`acceptSuggestion`）移入**已修**，1 file changed, 10 insertions(+), 3 deletions(-)。
+
+- 新增 `import com.meiyetec.security.TenantContextHolder;`；在 `WmsStockTransfer` 构造前新增统一 `operatorName` 变量：`body.operatorName` → `null`/空白用 `TenantContextHolder.get().getUsername()` → 仍为 `null` 用 `"system"`（与 §6.8 统一口径及 `CrossWarehouseService:280-290` 同构）。
+- `t.setOperatorName(operatorName)` 与 `s.setAcceptedBy(operatorName)` 共用该变量；顺带修复 `body == null` 时原 `:327` `body.getOrDefault(...)` 的 NPE（Controller `@RequestBody(required = false)` 允许空 body）。
+- `receiveTransfer` 的 `:578-579` 维持原样（超出本次目标范围）。
+
+**当前静态 grep 复核（2026-12-25，`backend/src/main/java`，`getOrDefault("operatorName"`）：剩余 14 处 / 5 文件**，含 6 处 `BlockchainController` 动态兜底、1 处 `"wxpay"` 语义标记、7 处字面量兜底（`VisualArchiveService` 4 处 + `ConsentAndDrugDeviceService` 2 处命中已验收页、`BlockchainService` 1 处孤立类）：
+
+| 文件 | 行 | 兜底字面量 | 备注 |
+|---|---|---|---|
+| `service/VisualArchiveService.java` | 100 / 372 / 473 / 582 | `"admin"` / `"system"` / `"admin"` / `"system"` | ⚠️ `/mh/visual` 已验收页，待单独授权 |
+| `service/ConsentAndDrugDeviceService.java` | 166 / 503 | `"admin"` / `"doctor"` | ⚠️ `/mh/consent` 已验收页，待单独授权 |
+| `controller/BlockchainController.java` | 35 / 50 / 63 / 75 / 86 / 98 | `currentUser()` | ✅ 已是 `TenantContextHolder.get().getUsername()` 动态兜底（:196-202），无需改 |
+| `service/ThirdPartyIntegrationService.java` | 162 | `"wxpay"` | 支付渠道语义标记，保留 |
+| `service/BlockchainService.java` | 129 | `"system"` | 孤立类，无调用方 |
+
+> 📌 **register 状态同步口径（建议，本轮未改 `issue-register.md`）**：`audit/issues/issue-register.md` 的 I216 行（L143）原「后端自身硬编码清单待清理」已滞后，应同步为 **「A-1 第二批（`2198e87` + `a60db26`）+ 另议项（`c2a5fc1`）完成；后端剩余 14 处 / 5 文件已在 §6.9 逐条列出（含 6 处动态兜底、1 处 `"wxpay"` 语义标记、7 处字面量兜底）；C-3 待业务确认」**。以上均为静态 VERIFIED，运行期写入值仍 **UNVERIFIED**。
 
 > 状态保持 **Partial**。以上结论来自静态 grep + commit 记录；运行期实际写入值仍标 **UNVERIFIED**（本轮未跑测试、未连库）。
 
