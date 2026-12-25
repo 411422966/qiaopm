@@ -317,7 +317,7 @@ commit `c2a5fc1`（完整 hash `c2a5fc12874f1c76b8fcdd077de9b627d36a555b`，`fix
 | `service/ConsentAndDrugDeviceService.java` | 166 / 503 | `"admin"` / `"doctor"` | ✅ 已于 `29e5cd3` 修复（见 §6.10） |
 | `controller/BlockchainController.java` | 35 / 50 / 63 / 75 / 86 / 98 | `currentUser()` | ✅ 已是 `TenantContextHolder.get().getUsername()` 动态兜底（:196-202），无需改 |
 | `service/ThirdPartyIntegrationService.java` | 162 | `"wxpay"` | 支付渠道语义标记，保留 |
-| `service/BlockchainService.java` | 129 | `"system"` | 孤立类，无调用方 |
+| `service/BlockchainService.java` | 129 | `"system"` | 已停用孤立类（无 Spring Bean 注解、无任何调用方，:129 运行期不可达）；保留不动，不计入待修活跃硬编码；`PROJECT_ACCEPTANCE_EVIDENCE.md:131` 的 F-08 证据行绑定该文件路径，删除会影响证据链 |
 
 ### 6.10 已验收页链路：VisualArchiveService 4 处 + ConsentAndDrugDeviceService 2 处（commit `29e5cd3`，2026-12-25）
 
