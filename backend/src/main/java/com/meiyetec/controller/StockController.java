@@ -495,7 +495,9 @@ public class StockController {
         BigDecimal unitPrice = body.get("unitPrice") != null
                 ? new BigDecimal(body.get("unitPrice").toString()) : product.getCostPrice();
         Long operatorId = body.get("operatorId") != null
-                ? ((Number) body.get("operatorId")).longValue() : 1L;
+                ? ((Number) body.get("operatorId")).longValue()
+                : TenantContextHolder.get().getUserId();
+        if (operatorId == null) operatorId = 1L;
         String operatorName = body.get("operatorName") == null ? null : body.get("operatorName").toString();
         if (operatorName == null || operatorName.isBlank()) operatorName = TenantContextHolder.get().getUsername();
         if (operatorName == null) operatorName = "system";
@@ -583,7 +585,9 @@ public class StockController {
         Integer type = body.get("type") != null ? ((Number) body.get("type")).intValue() : 4;
         Long orderId = body.get("orderId") != null ? ((Number) body.get("orderId")).longValue() : null;
         Long operatorId = body.get("operatorId") != null
-                ? ((Number) body.get("operatorId")).longValue() : 1L;
+                ? ((Number) body.get("operatorId")).longValue()
+                : TenantContextHolder.get().getUserId();
+        if (operatorId == null) operatorId = 1L;
         String operatorName = body.get("operatorName") == null ? null : body.get("operatorName").toString();
         if (operatorName == null || operatorName.isBlank()) operatorName = TenantContextHolder.get().getUsername();
         if (operatorName == null) operatorName = "system";
@@ -678,7 +682,9 @@ public class StockController {
 
         Long storeId = ((Number) body.get("storeId")).longValue();
         Long operatorId = body.get("operatorId") != null
-                ? ((Number) body.get("operatorId")).longValue() : 1L;
+                ? ((Number) body.get("operatorId")).longValue()
+                : TenantContextHolder.get().getUserId();
+        if (operatorId == null) operatorId = 1L;
         String operatorName = body.get("operatorName") == null ? null : body.get("operatorName").toString();
         if (operatorName == null || operatorName.isBlank()) operatorName = TenantContextHolder.get().getUsername();
         if (operatorName == null) operatorName = "system";

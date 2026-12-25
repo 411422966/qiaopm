@@ -226,8 +226,14 @@ public class CommissionBatchService {
         batch.setTotalPayable(BigDecimal.ZERO);
         batch.setStatus(1);
         batch.setRemark(remark);
-        batch.setOperatorId(1L);
-        batch.setOperatorName("admin");
+        Long bodyOpId = body.get("operatorId") == null ? null : ((Number) body.get("operatorId")).longValue();
+        if (bodyOpId == null) bodyOpId = com.meiyetec.security.TenantContextHolder.get().getUserId();
+        batch.setOperatorId(bodyOpId == null ? 1L : bodyOpId);
+        String bodyOpName = body.get("operatorName") == null ? null : body.get("operatorName").toString();
+        if (bodyOpName == null || bodyOpName.isBlank()) {
+            bodyOpName = com.meiyetec.security.TenantContextHolder.get().getUsername();
+        }
+        batch.setOperatorName(bodyOpName == null || bodyOpName.isBlank() ? "admin" : bodyOpName);
         batchMapper.insert(batch);
 
         BigDecimal totalCommission = BigDecimal.ZERO;

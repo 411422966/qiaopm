@@ -877,7 +877,9 @@ public class PackageController {
     @RequirePermission("package:refund")
     public Result<Map<String, Object>> refund(@PathVariable Long orderId,
                                               @RequestParam(required = false) BigDecimal amount,
-                                              @RequestParam(defaultValue = "1") Long operatorId) {
+                                              @RequestParam(required = false) Long operatorId) {
+        if (operatorId == null) operatorId = TenantContextHolder.get().getUserId();
+        if (operatorId == null) operatorId = 1L;
         // T07-D1：从 TenantContextHolder 取租户；缺失则拒绝，禁止 fallback 到默认租户 1L
         Long tenantId = TenantContextHolder.get().getTenantId();
         if (tenantId == null) {
