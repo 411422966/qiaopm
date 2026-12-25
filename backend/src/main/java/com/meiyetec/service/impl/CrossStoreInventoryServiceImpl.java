@@ -5,6 +5,7 @@ import com.meiyetec.entity.*;
 import com.meiyetec.exception.BizCode;
 import com.meiyetec.exception.BusinessException;
 import com.meiyetec.mapper.*;
+import com.meiyetec.security.TenantContextHolder;
 import com.meiyetec.service.CrossStoreInventoryService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -306,6 +307,13 @@ public class CrossStoreInventoryServiceImpl implements CrossStoreInventoryServic
                             + "，需 " + s.getSuggestedQty() + "）");
         }
 
+        String operatorName = body == null || body.get("operatorName") == null
+                ? null : body.get("operatorName").toString();
+        if (operatorName == null || operatorName.isBlank()) {
+            operatorName = TenantContextHolder.get().getUsername();
+        }
+        if (operatorName == null) operatorName = "system";
+
         WmsStockTransfer t = new WmsStockTransfer();
         t.setTenantId(tenantId);
         t.setProductId(s.getProductId());
@@ -317,14 +325,13 @@ public class CrossStoreInventoryServiceImpl implements CrossStoreInventoryServic
         t.setQuantity(s.getSuggestedQty());
         t.setTransferNo(generateTransferNo());
         t.setStatus("PENDING");
-        t.setOperatorName(body != null && body.get("operatorName") != null
-                ? (String) body.get("operatorName") : "system");
+        t.setOperatorName(operatorName);
         t.setRemark("采纳智能调度建议 #" + suggestionId + "（" + s.getAlgorithmVersion() + "）");
         transferMapper.insert(t);
 
         s.setAccepted(1);
         s.setAcceptedAt(LocalDateTime.now());
-        s.setAcceptedBy((String) body.getOrDefault("operatorName", "system"));
+        s.setAcceptedBy(operatorName);
         s.setResultTransferId(t.getId());
         suggestionMapper.updateById(s);
 
