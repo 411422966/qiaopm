@@ -81,7 +81,7 @@
 | 项 | 事实 |
 |---|---|
 | main 的 flyway 配置 | `enabled: ${FLYWAY_ENABLED:true}` / `locations: classpath:db/migration` / `baseline-on-migrate: true` / `baseline-version: 2` / `clean-disabled: true` / `placeholder-replacement: false` |
-| **test 的 flyway 配置** | **0 命中**（走默认值：`baseline-on-migrate=false`、`clean-disabled=false`、`baseline-version=1`）→ 与 main **不一致** |
+| **test 的 flyway 配置（发现时快照，已过时）** | **0 命中**（走默认值：`baseline-on-migrate=false`、`clean-disabled=false`、`baseline-version=1`）→ 与 main **不一致**；**2026-12-24 复核已补齐，见 §6.1 #3** |
 | `db/migration/` 内容 | 仅 `V1__init_baseline.sql`（53,645 B，**UTF-8 BOM + GBK mojibake**，`CREATE TABLE` 出现 **36 次**）+ `V1__init_baseline.sql.tmp` |
 | `db/sql/` 内容 | **178 个** `init_*` / `migrate_*` 脚本，**不在 Flyway locations 内**，仅在 MySQL 容器**首次启动**时由 `/docker-entrypoint-initdb.d` 执行一次 |
 | 运行期 flyway 状态 | `Successfully validated 2 migrations` / `Current version of schema 'meiyetec': 2` / `[FLYWAY] flyway_schema_history already exists → skip auto-baseline`（`p3-mvn-test.log:733-742`） |
@@ -173,7 +173,7 @@
 | 2 | **试点类选哪个** | **✅ 已完成** | 由 `BookingRoomConflictTest` / `BookingCreateConflictTest` 改为 **`PosControllerTenantIsolationTest`**。理由：前两者在 **I197 §2.5 E 类**中本身就是**已知失败用例**（房间/员工冲突判定与预期不符），用它们当试点会把"测试库隔离问题"与"契约漂移问题"混在一起。**实测 `Tests run: 7, Failures: 0, Errors: 0` / BUILD SUCCESS**（§8.2）。⚠️ **证明范围有限**：它自建全部夹具 → 只证明「空库结构可用 + 测试能连上测试库」，**不证明种子数据够**；其余 33 个依赖预置数据的写库类，其种子缺口在第 2 期开工前**仍未评估** |
 | 3 | **测试固定账号**（`admin/123456` / tenant 1 / store 1） | **✅ 已完成** | 试点类不登录、不依赖 `admin` / tenant 1 / store 1 —— **实测已确认**。第 2 期迁移其余 33 个写库类时才需覆盖该账号族 |
 | 4 | **`FlywayAutoBaseliner` 是否会污染测试库** | **✅ 已完成** | `flyway.boot-baseline` 默认 **true**（唯一实现点 `backend/src/main/java/com/meiyetec/config/FlywayAutoBaseliner.java:43` = `@Value("${flyway.boot-baseline:true}")`；全仓 `backend/src` 的 yml/properties **无任何**该键设置 → 生效值 true）。其行为：若 `flyway_schema_history` **不存在**且探测到 6 张 legacy 表之一存在 → 手写一行 `version='0', type='BASELINE'`；若 history 表**已存在** → 打印 `[FLYWAY] flyway_schema_history already exists → skip auto-baseline` 并 return。**第 1 期实测**：测试库 history 表存在 → 该探针直接 skip，未产生副作用 |
-| 5 | **测试库 Flyway 处置** | **✅ 已完成（方案 A 实测生效）** | `backend/src/test/resources/application.yml`（22 行）**无 `flyway:` 段** → 走默认值 `baseline-on-migrate=false` / `baseline-version=1` / `locations=classpath:db/migration` / `clean-disabled=false`；而 `db/migration/` 仅 `V1__init_baseline.sql`（53,645 B，UTF-8 BOM + **GBK mojibake**，75 行单引号未闭合）→ apply 必然 SQL syntax error。且 `db/migration/` 只有 **36** 张表，而 `meiyetec_test` 实有 **460 张 BASE TABLE**，其余来自 `db/sql/` 178 个脚本（不在 Flyway locations 内）→ **Flyway 无从建表**。<br>**方案 A（已落地并验证）**：dump 含 history 空表结构 + 从业务库导出 `installed_rank=1` 那一行（`version='2'` / `type='BASELINE'` / `description='pre-flyway schema (...)'`）导入 → `FlywayAutoBaseliner` 见到 history 表存在直接 skip，Flyway 见到 version=2 跳过 V1 → 启动正常。**实测**：测试库 `flyway_schema_history` 1 行（version=2 BASELINE），应用启动正常，**V1 未被 apply**。<br>⚠️ **方案 C 已被否决（隐藏冲突）**：`FlywayAutoBaseliner` 是 `@PostConstruct`，在 Flyway 之前执行。若走「dump 排除 history 表 + 配 `baseline-on-migrate=true`」，它会检测到 legacy 表存在 + history 表不存在 → 手插 `version='0'` 行 → Flyway 认为当前版本 0 → 仍会 apply V1 → mojibake 失败。**若坚持方案 C，必须同时配 `flyway.boot-baseline: false`**。方案 A 天然绕开该冲突 |
+| 5 | **测试库 Flyway 处置** | **✅ 已完成（方案 A 实测生效）** | `backend/src/test/resources/application.yml`（发现时为 22 行、**无 `flyway:` 段** → 走默认值 `baseline-on-migrate=false` / `baseline-version=1` / `locations=classpath:db/migration` / `clean-disabled=false`；**2026-12-24 复核已补齐 `flyway:` 段，见 §6.1 #3**）；而 `db/migration/` 仅 `V1__init_baseline.sql`（53,645 B，UTF-8 BOM + **GBK mojibake**，75 行单引号未闭合）→ apply 必然 SQL syntax error。且 `db/migration/` 只有 **36** 张表，而 `meiyetec_test` 实有 **460 张 BASE TABLE**，其余来自 `db/sql/` 178 个脚本（不在 Flyway locations 内）→ **Flyway 无从建表**。<br>**方案 A（已落地并验证）**：dump 含 history 空表结构 + 从业务库导出 `installed_rank=1` 那一行（`version='2'` / `type='BASELINE'` / `description='pre-flyway schema (...)'`）导入 → `FlywayAutoBaseliner` 见到 history 表存在直接 skip，Flyway 见到 version=2 跳过 V1 → 启动正常。**实测**：测试库 `flyway_schema_history` 1 行（version=2 BASELINE），应用启动正常，**V1 未被 apply**。<br>⚠️ **方案 C 已被否决（隐藏冲突）**：`FlywayAutoBaseliner` 是 `@PostConstruct`，在 Flyway 之前执行。若走「dump 排除 history 表 + 配 `baseline-on-migrate=true`」，它会检测到 legacy 表存在 + history 表不存在 → 手插 `version='0'` 行 → Flyway 认为当前版本 0 → 仍会 apply V1 → mojibake 失败。**若坚持方案 C，必须同时配 `flyway.boot-baseline: false`**。方案 A 天然绕开该冲突 |
 | 6 | **契约漂移：钱包主表租户隔离是假的** | **📌 已登记，非阻塞第 1 期** | `PosControllerTenantIsolationTest.java:337`（`createWallet`）注释称 `We set tenant_id = 1 in ddl default`，但实际 DDL `crm_wallet.tenant_id bigint DEFAULT NULL`（**无 DEFAULT 1**）；且 `Wallet.tenantId` 无 `@TableField(fill=...)`，`MybatisPlusConfig` **只**注册 `PaginationInnerInterceptor`、**未**注册 `TenantLineInnerInterceptor`（R2.0-A 决策刻意不启用全局注入）→ 钱包主表插入时 `tenant_id` 为 NULL。运行期印证：`crm_wallet` 54 行中 **6 行 `tenant_id IS NULL`** —— 与 **I193 同型（缺 `tenant_id` 写入），非同一 issue**（I193 指向 `pos_employee.tenant_id`）；`crm_wallet_transaction` 58 行 `tenant_id IS NULL` = 0、`fk_wallet_txn_tenant` 越界 = 0（流水侧由 `PosController` 显式传 `TenantContextHolder.get().getTenantId()`，真实隔离成立）。→ **不阻塞第 1 期**（试点类断言全打在 `crm_wallet_transaction`，走裸 JDBC 显式传值）；但"钱包主表租户隔离"这条链路需在 I197 §2.5 E 类单独登记根因 |
 
 > **第 1 期结论（2026-12-01）**：上述 6 项全部有结论。第 1 期采用**临时形态**（docker run 手工起容器 + 环境变量覆盖），零仓库文件改动。持久化形态（docker-compose.yml 新增 mysql-test service + test yml 改数据源）留待第 2 期前单独报批。
@@ -192,11 +192,13 @@
 | 4 | `audit_probe_i118_b2` / `t_probe_i118` 两个空库残留 | 与 I118 相关，可另行清理 |
 | 5 | `db/migration/V1__init_baseline.sql` 是 GBK mojibake（I010） | 与本条正交，但阻碍「空库靠 Flyway 建表」路径 |
 
-### 6.2 需回填更正 I213 §3 的表述
+### 6.2 需回填更正 I213 §3 的表述（✅ 2026-12-24 已回填，可销账）
+
+> ✅ **状态**：I213 §3 方案 A 行末已含上述更正说明（2026-11-29 写入），且 I213 §4 / §8.1 已登记「I214 §6.2 回填已完成（可销账）」；**本项已闭环，不改 I213 原文**。
 
 I213 §3 方案 A 写「加 `@Disabled` 或 `@Tag("destructive")`，并从默认 surefire 执行集排除（`<excludedGroups>` / `groups` 配置）」——**后半句当前不可行**：`backend/pom.xml` 无 surefire 显式配置（§1.2），无 `<excludedGroups>` 可用。实际落地只能靠 `@Disabled`（`ce7fb73` 即如此）。
 
-**建议**：在 I213 §3 方案 A 行末追加一句更正说明，不改原文。
+> ✅ **回填已完成（可销账，2026-12-24 复核）**：I213 §3 方案 A 行末已写入该更正说明（2026-11-29），见本文件标题与状态注；**无需再执行**。
 
 ---
 

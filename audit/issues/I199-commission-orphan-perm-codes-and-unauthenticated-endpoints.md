@@ -105,7 +105,7 @@
 
 - 8 个端点**不受任何 `@RequirePermission` 约束** → 一旦生效，任何已登录租户用户均可调用。
 - 涉及**写操作**的有 4 个：`POST /commission/tier/batch/{ruleId}`、`DELETE /commission/tier/{id}`、`POST /commission/condition/batch/{ruleId}`、`DELETE /commission/condition/{id}`。
-- ⚠️ **当前运行期不可达（2026-11-22 复核仍成立）**：三个控制器类级均带
+- ⚠️ **【历史结论，2026-11-22 复核；已于 2026-12-18 `19e0d0c` 解除】当前运行期不可达（2026-11-22 复核仍成立）**：三个控制器类级均带
   `@ConditionalOnProperty(name = "feature.legacy-missing-ddl.enabled", havingValue = "true", matchIfMissing = false)`
   （`CommissionTierController.java:13`、`CommissionConditionController.java:13`、`CommissionSimulationController.java:14`），
   而 `backend/src/main/resources/application.yml:151-152` 为 `enabled: false`
@@ -250,6 +250,8 @@ I187（`audit/issues/I187-commission-gated-controllers-no-auth.md`）已登记�
 ⚠️ **本机 Docker 证据不可外推到生产集群**：`docs/prod-env-manifest.md:32` 给出生产数据源为 `jdbc:mysql://prod-rds:3306/meiyetec?...&useSSL=true`（校验规则含「非 localhost」）；本机实际为 `jdbc:mysql://mysql:3306/meiyetec?useSSL=false`（DB 容器 hostname `080383a52e8b`，IP `172.25.0.5`，MySQL 8.0.46，容器创建 2026-10-14），且 `pos_store` = 7 / `sys_user` = 5 属**联调规模**。**§6.1 的 `false` 结论只对本机 Docker 实例成立**，生产集群取值必须独立取证。
 
 阶段 5（生产库 `sys_role_permission` 绑定）执行**之前**，须再次确认生产环境 `feature.legacy-missing-ddl.enabled` 的**实际生效值** —— 若届时部署环境可访问（K8s ConfigMap / 启动参数 / 外部 `SPRING_APPLICATION_JSON` / `actuator/env` 读数），必须取**运行期证据**。
+
+> ⚠️ **2026-12-24 补注（`19e0d0c`）**：三个提成控制器的类级 `@ConditionalOnProperty` 已注释停用、8 个端点已补 `@RequirePermission`（见 §3.2 更正与 I187 §0.1），下表「8 端点维持 404 / 8 端点裸奔」的**历史判定前提已不再成立**；生产环境取值核实仍属 UNVERIFIED，但「依赖该开关决定是否补鉴权」的处置分支需按 `19e0d0c` 后的当前代码重新评估。
 
 | 复检结果 | 判定 | 阶段 5 处置 |
 |---|---|---|

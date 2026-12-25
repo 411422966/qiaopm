@@ -169,8 +169,8 @@ I196 把「编译不过」修掉之后，**123 个测试文件 / 1552 个用例�
 | 测试类 | 现象 |
 |---|---|
 | `BookingCrossTenantStoreIsolationTest` | `JUnit @BeforeAll method 'void setupFixtures()' must be static unless the test class is annotated with @TestInstance(Lifecycle.PER_CLASS)` —— JUnit5 用法违规，**该类从未真正执行过** |
-| `BookingCreateConflictTest` | `sequentialDoubleBooking:211` / `differentTimeSlotsSameEmployee:243` → `员工冲突` 业务异常与预期不符（1 failure + 2 errors） |
-| `BookingRoomConflictTest` | `sequentialDoubleRoomBooking:208` / `differentRoomsSameTime:241` → 房间冲突判定与预期不符（1 failure + 2 errors） |
+| `BookingCreateConflictTest` | `sequentialDoubleBooking:211` / `differentTimeSlotsSameEmployee:243`（旧记行号，现 `BookingCreateConflictTest.java:207` / `:241`，见 §2.6 末表） → `员工冲突` 业务异常与预期不符（1 failure + 2 errors） |
+| `BookingRoomConflictTest` | `sequentialDoubleRoomBooking:208` / `differentRoomsSameTime:241`（旧记行号，现 `BookingRoomConflictTest.java:203` / `:239`，见 §2.6 末表） → 房间冲突判定与预期不符（1 failure + 2 errors） |
 | `SubsModulesPresenceTest.subs_001_subscription_service_and_endpoints`（旧记 `:17`，现 `SubsModulesPresenceTest.java:15`） | `SubscriptionService` 是 `interface`，测试对 interface 断言 `@RestController` 必然失败 → `expected: not <null>` | **E（2026-11-28 从 A 类移入）**（2026-12-18 T-04 后复核，见 §2.6） |
 
 > 📌 **分类计数核对（60 项，2026-11-28）**：A 5 + B 15 + C 8 + **D 24** + E 8 = **60** ✅
