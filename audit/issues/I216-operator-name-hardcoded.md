@@ -1,6 +1,6 @@
 # I216 — 前端多处硬编码 operatorName，覆盖后端本已正确的兜底
 
-> **状态**：**Partial**（A/B/C-1/C-2 完成；C-3 待业务确认；已验收页链路已获用户授权并完成 `29e5cd3`；后端剩余 8 处 / 3 文件见 §6.10）
+> **状态**：**Partial**（A/B/C-1/C-2 完成；C-3 待业务确认；已验收页链路已获用户授权并完成 `29e5cd3` + `dd87cba`；后端 `getOrDefault` 剩余 8 处 / 3 文件见 §6.10）
 > **严重度**：**P2**（不报错、不产生 500；但会把错误的人员姓名写入业务表，属于数据质量问题）
 > **发现日期**：2026-12-23（T-11 清理轮次中顺带发现）
 > **登记人**：Cursor
@@ -340,9 +340,11 @@ commit `c2a5fc1`（完整 hash `c2a5fc12874f1c76b8fcdd077de9b627d36a555b`，`fix
 | `service/ThirdPartyIntegrationService.java` | 162 | `"wxpay"` | 支付渠道语义标记，保留 |
 | `service/BlockchainService.java` | 129 | `"system"` | 孤立类，无调用方 |
 
-> ⚠️ **范围外备注**：`ConsentAndDrugDeviceService.java:377`（`POST /mh/drug-device/batch`）的 `b.setOperatorName(b.getOperatorName() == null ? "admin" : b.getOperatorName())` 为实体字段硬编码，非 `getOrDefault("operatorName", ...)`，**不在本次 6 处范围、仍未改**；同文件 `:136` 与 `VisualArchiveService.java:75` 的 `storeId` 默认 `1L` 亦不在本条范围。
+> ✅ **实体字段兜底补充修复（commit `dd87cba`，2026-12-25）**：`ConsentAndDrugDeviceService.java:383`（`createBatch` / `POST /mh/drug-device/batch`，原 §6.10 范围外备注记作 `:377`）的 `b.setOperatorName(b.getOperatorName() == null ? "admin" : b.getOperatorName())` 已改为「优先 `b.getOperatorName()` → `null`/空白用 `TenantContextHolder.get().getUsername()` → 仍 `null` 用 `"system"`」，1 file changed, 6 insertions(+), 1 deletion(-)。该处为强类型实体 `@RequestBody MhDrugDeviceBatch b` 的**实体字段兜底**（`MhDrugDeviceBatch.java:36`），不是 `body.getOrDefault("operatorName", ...)`，故**不影响「剩余 8 处 / 3 文件」的 grep 口径**（见上方清单）。
+>
+> ⚠️ **范围外仍未改**：同文件 `:136` 与 `VisualArchiveService.java:75` 的 `storeId` 默认 `1L` 不在本条范围。
 
-> 📌 **register 状态同步口径（建议，本轮未改 `issue-register.md`）**：`audit/issues/issue-register.md` 的 I216 行（L143）应同步为 **「A-1 第二批（`2198e87` + `a60db26`）+ 另议项（`c2a5fc1`）+ 已验收页链路（`29e5cd3`）完成；后端剩余 8 处 / 3 文件已在 §6.10 逐条列出（含 6 处动态兜底、1 处 `"wxpay"` 语义标记、1 处孤立类 `"system"`）；C-3 待业务确认」**。以上均为静态 VERIFIED，运行期写入值仍 **UNVERIFIED**。
+> 📌 **register 状态同步口径（建议，本轮未改 `issue-register.md`）**：`audit/issues/issue-register.md` 的 I216 行（L143）应同步为 **「A-1 第二批（`2198e87` + `a60db26`）+ 另议项（`c2a5fc1`）+ 已验收页链路（`29e5cd3` + `dd87cba`）完成；后端 `getOrDefault` 剩余 8 处 / 3 文件已在 §6.10 逐条列出（含 6 处动态兜底、1 处 `"wxpay"` 语义标记、1 处孤立类 `"system"`）；C-3 待业务确认」**。以上均为静态 VERIFIED，运行期写入值仍 **UNVERIFIED**。
 
 > 状态保持 **Partial**。以上结论来自静态 grep + commit 记录；运行期实际写入值仍标 **UNVERIFIED**（本轮未跑测试、未连库）。
 
