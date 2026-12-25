@@ -287,6 +287,9 @@ import {
   conflictTypeOptions,
   resolveActionOptions
 } from '@/api/resource-schedule'
+import { usePermissionStore } from '@/stores/permission'
+
+const permissionStore = usePermissionStore()
 
 const activeTab = ref('gantt')
 
@@ -465,9 +468,11 @@ const loadUtilization = async () => {
 }
 
 const handleRecalculate = async () => {
+  const storeId = permissionStore.currentStoreId
+  if (!storeId) { ElMessage.warning('请选择门店后重试'); return }
   recalculating.value = true
   try {
-    await resourceScheduleApi.recalculate({ storeId: 1, date: filterDate.value })
+    await resourceScheduleApi.recalculate({ storeId, date: filterDate.value })
     ElMessage.success('重新统计完成')
     loadUtilization()
   } catch (e) {

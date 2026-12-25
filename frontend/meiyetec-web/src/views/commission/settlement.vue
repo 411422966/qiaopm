@@ -121,6 +121,9 @@
 import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import commissionApi from '@/api/commission'
+import { usePermissionStore } from '@/stores/permission'
+
+const permissionStore = usePermissionStore()
 
 const currentMonth = () => new Date().toISOString().slice(0, 7)
 const money = (v: any) => Number(v || 0).toFixed(2)
@@ -201,9 +204,11 @@ function openGenerate() {
 }
 
 async function generate() {
+  const storeId = permissionStore.currentStoreId
+  if (!storeId) { ElMessage.warning('请选择门店后重试'); return }
   generating.value = true
   try {
-    const res: any = await commissionApi.generateSettlement({ storeId: 1, salaryMonth: genMonth.value })
+    const res: any = await commissionApi.generateSettlement({ storeId, salaryMonth: genMonth.value })
     if (res.code === 200) {
       ElMessage.success('结算单生成成功')
       genDialog.value = false
