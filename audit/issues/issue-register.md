@@ -141,7 +141,7 @@
 | I214 | I214 — 测试直连业务库 `meiyetec` 无任何隔离：34 个测试类真实写库、仅 1 个用 `@Transactional`、无 Testcontainers / H2 / 独立测试库 service；`mvn test` 每次对 461 表（460 张表 + 1 个视图 `v_wallet_drift`）业务库产生真实写操作（实测 1672 INSERT + 5022 UPDATE + 3 DELETE） | **Resolved**（2026-12-05；P1；静态 VERIFIED + 运行期 VERIFIED；第 0 期 Q5 已修 commit `6e70156`；第 1/2 期完成，25 类迁移 23 绿 + 2 @Disabled，见 I214 §9；第 3 期 CI 守门已完成 2026-12-06，见 I214 §10） | [I214-test-db-isolation.md](I214-test-db-isolation.md) |
 | I215 | I215 — RefundAuditWorkflowService 五处生产缺陷（stats 静默降级 / SLA 边界相反 / 阈值双轨制 / todayApprove 恒 0 / THRESHOLD_HQ_MAX 未使用） | **Partial**（2026-12-05；P1；A/B/E 已修复；C/D/F 待业务/产品定夺；biz_employee 待确认项已结案 2026-12-06；发现于 I214 第 2 期迁移；见 I215 文档） | [I215-refund-audit-workflow-silent-degradation.md](I215-refund-audit-workflow-silent-degradation.md) |
 | I216 | I216 — 前端多处硬编码 `operatorName`（`'admin'` / `'当前用户'` / `'管理员'`）覆盖后端兜底；后端自身也多处 `getOrDefault("operatorName","admin")` 或无兜底 | Partial（A/B/C-1/C-2 完成；后端 A-1 两批完成；另议项 CrossStoreInventoryServiceImpl 已修（c2a5fc1）；已验收页链路已获用户授权修复（29e5cd3）；剩余 **8 处 / 3 文件**已逐条列出见 issue §6.10；C-3 待业务确认） | [I216-operator-name-hardcoded.md](I216-operator-name-hardcoded.md) |
-| I217 | I217 — 前端与后端多处硬编码 `operatorId: 1`，覆盖真实登录用户 | Partial（第一批后端 4 文件 / 6 处已修 `bb67bf8`；前端 16 处 / 5 文件待做；另议项待业务确认） | [I217-operator-id-hardcoded.md](I217-operator-id-hardcoded.md) |
+| I217 | I217 — 前端与后端多处硬编码 `operatorId: 1`，覆盖真实登录用户 | Partial（第一批后端 4 文件 / 6 处已修 `bb67bf8`；前端 16 处 / 5 文件已修（`629938a` + `1cf362b`）；仅剩另议项） | [I217-operator-id-hardcoded.md](I217-operator-id-hardcoded.md) |
 | TD-006 | TD-006 — 调查类探针表（_t_*）在 MySQL 库中可能遗留，需定期清理 | Open | [TD-006-probe-tables-leftover.md](TD-006-probe-tables-leftover.md) |
 
 ## 备注
