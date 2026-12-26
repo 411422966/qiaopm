@@ -211,6 +211,9 @@ import {
   Wallet, Plus, Minus, RefreshLeft, CreditCard, User, List, Present
 } from '@element-plus/icons-vue'
 import { walletApi, memberApi } from '@/api/basic'
+import { usePermissionStore } from '@/stores/permission'
+
+const permissionStore = usePermissionStore()
 
 const router = useRouter()
 const submitting = ref(false)
@@ -219,9 +222,9 @@ const refunding = ref(false)
 const searchLoading = ref(false)
 
 const memberOpts = ref<any[]>([])
-const recharge = reactive({ memberId: null as number | null, amount: 100, giftAmount: 0, payMethod: '微信', operatorId: 1, remark: '' })
-const consume  = reactive({ memberId: null as number | null, amount: 0, orderId: undefined as number | undefined, payMethod: '扣减', operatorId: 1, remark: '' })
-const refund   = reactive({ memberId: null as number | null, amount: 0, orderId: undefined as number | undefined, payMethod: '原路返回', operatorId: 1, remark: '' })
+const recharge = reactive({ memberId: null as number | null, amount: 100, giftAmount: 0, payMethod: '微信', remark: '' })
+const consume  = reactive({ memberId: null as number | null, amount: 0, orderId: undefined as number | undefined, payMethod: '扣减', remark: '' })
+const refund   = reactive({ memberId: null as number | null, amount: 0, orderId: undefined as number | undefined, payMethod: '原路返回', remark: '' })
 
 const currentBalance = ref<number | null>(null)
 const totalRecharge = ref(0)
@@ -259,6 +262,8 @@ const onAmountChange = async () => {
 }
 
 const submitRecharge = async () => {
+  const operatorId = permissionStore.session?.userId
+  if (!operatorId) { ElMessage.warning('未识别当前登录用户，请重新登录后重试'); return }
   submitting.value = true
   try {
     const res: any = await walletApi.recharge({
@@ -266,7 +271,7 @@ const submitRecharge = async () => {
       amount: Number(recharge.amount),
       giftAmount: Number(recharge.giftAmount || 0),
       payMethod: recharge.payMethod,
-      operatorId: recharge.operatorId,
+      operatorId,
       remark: recharge.remark || '充值'
     })
     if (res.code === 200) {
@@ -282,6 +287,8 @@ const submitRecharge = async () => {
 }
 
 const submitConsume = async () => {
+  const operatorId = permissionStore.session?.userId
+  if (!operatorId) { ElMessage.warning('未识别当前登录用户，请重新登录后重试'); return }
   consuming.value = true
   try {
     const res: any = await walletApi.consume({
@@ -289,7 +296,7 @@ const submitConsume = async () => {
       amount: Number(consume.amount),
       orderId: consume.orderId,
       payMethod: '扣减',
-      operatorId: consume.operatorId,
+      operatorId,
       remark: consume.remark || '消费扣款'
     })
     if (res.code === 200) {
@@ -304,6 +311,8 @@ const submitConsume = async () => {
 }
 
 const submitRefund = async () => {
+  const operatorId = permissionStore.session?.userId
+  if (!operatorId) { ElMessage.warning('未识别当前登录用户，请重新登录后重试'); return }
   refunding.value = true
   try {
     const res: any = await walletApi.refund({
@@ -311,7 +320,7 @@ const submitRefund = async () => {
       amount: Number(refund.amount),
       orderId: refund.orderId,
       payMethod: '原路返回',
-      operatorId: refund.operatorId,
+      operatorId,
       remark: refund.remark || '退款'
     })
     if (res.code === 200) {

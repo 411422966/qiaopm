@@ -458,6 +458,9 @@ import {
   skinTypeOptions,
   templateVarOptions
 } from '@/api/care-suggestion'
+import { usePermissionStore } from '@/stores/permission'
+
+const permissionStore = usePermissionStore()
 
 const activeTab = ref('generate')
 
@@ -496,6 +499,8 @@ const onMemberChange = async (memberId: number) => {
 }
 
 const handleGenerate = async () => {
+  const operatorId = permissionStore.session?.userId
+  if (!operatorId) { ElMessage.warning('未识别当前登录用户，请重新登录后重试'); return }
   if (!form.memberId) {
     ElMessage.warning('请选择客户')
     return
@@ -503,7 +508,7 @@ const handleGenerate = async () => {
   generating.value = true
   try {
     const res: any = await careSuggestionApi.generate(form.memberId, {
-      operatorId: 1,
+      operatorId,
       triggerType: form.triggerType
     })
     generatedList.value = res.data || []
