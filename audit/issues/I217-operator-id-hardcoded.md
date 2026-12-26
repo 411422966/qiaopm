@@ -1,10 +1,10 @@
 # I217 — 前端与后端多处硬编码 `operatorId: 1`，覆盖真实登录用户
 
-> **状态**：**Partial**（第一批后端 4 文件 / 6 处已提交 `bb67bf8`；前端 16 处 / 5 文件待做；另议项待业务确认）
+> **状态**：**Partial**（第一批后端 4 文件 / 6 处已修 `bb67bf8`；前端 16 处 / 5 文件已修 `629938a` + `1cf362b`；另议项待业务确认）
 > **严重度**：**P2**（不报错、不产生 500；但会把操作人归属写成虚假的 user 1，属于审计/数据质量问题，部分涉及钱包退款、套餐核销等资金链路）
 > **发现日期**：2026-12-26（I216 `operatorName` 清理后顺带盘点）
 > **登记人**：Cursor
-> **绑定基线**：HEAD `bb67bf8`（`fix(audit): 第一批 operatorId 兜底改为当前登录用户（StockController/BizTreatmentService/PackageController/CommissionBatchService）`）；**第一批后端 4 文件 / 6 处已提交至 `bb67bf8`**（4 files changed, 24 insertions(+), 7 deletions(-)）
+> **绑定基线**：HEAD `bb67bf8`（`fix(audit): 第一批 operatorId 兜底改为当前登录用户（StockController/BizTreatmentService/PackageController/CommissionBatchService）`）；**第一批后端 4 文件 / 6 处已提交至 `bb67bf8`**（4 files changed, 24 insertions(+), 7 deletions(-)）；**第二批前端 16 处 / 5 文件已提交至 `629938a` + `1cf362b`**（合计 5 files changed, 63 insertions(+), 21 deletions(-)）
 > **验证等级**：**静态 VERIFIED**（全仓 grep `operatorId` 赋值与兜底点 + 调用链比对）；**运行期行为 UNVERIFIED**（未跑测试、未连库）
 > **关联**：I216（同源不同字段：`operatorName` vs `operatorId`，独立登记）
 
@@ -51,34 +51,25 @@
 
 ---
 
-## 3. 剩余：前端 16 处 / 5 文件（待第二批）
+## 3. 已修：第二批前端（16 处 / 5 文件，已提交 `629938a` + `1cf362b`）
 
-统一拟采用 `usePermissionStore().session?.userId`（缺失时提示/阻断，禁止回退 `1`），与 C-1 `stock/check.vue` 口径一致。
+> 第一批（2 文件 / 4 处）提交 `629938a`，第二批（3 文件 / 12 处）提交 `1cf362b`。`git diff --check` 通过，LF / 无 BOM；未跑测试、未连库。
 
-| 文件 | 行 | 当前写法 |
-|---|---|---|
-| `frontend/meiyetec-web/src/views/crm/care-suggestion.vue` | 506 | `operatorId: 1,` |
-| `frontend/meiyetec-web/src/views/member/index.vue` | 1499 | `operatorId: 1,` |
-| 同上 | 1528 | `toMemberId: transferForm.toMemberId, operatorId: 1, remark: transferForm.remark` |
-| 同上 | 1561 | `const params: any = { operatorId: 1, remark: refundForm.remark }` |
-| `frontend/meiyetec-web/src/views/package/member-orders.vue` | 593 | `operatorId: 1,`（`redeemForm`，提交见 :1026） |
-| 同上 | 616 | `operatorId: 1,`（`transferForm`） |
-| 同上 | 708 | `operatorId: 1,`（`packageApi.upgrade`） |
-| 同上 | 903 | `operatorId: 1,`（`packageApi.redeemSplit`） |
-| 同上 | 952 | `operatorId: 1,`（`packageApi.transfer`） |
-| 同上 | 1001 | `const params: any = { operatorId: 1 }`（`packageApi.refund`） |
-| 同上 | 1098 | `operatorId: 1`（`packageApi.suspend`） |
-| 同上 | 1130 | `operatorId: 1`（`packageApi.resume`） |
-| `frontend/meiyetec-web/src/views/package/purchase-dialog.vue` | 98 | `operatorId: 1,` |
-| `frontend/meiyetec-web/src/views/wallet/recharge.vue` | 222 | `reactive({ ..., operatorId: 1, ... })`（提交见 :269） |
-| 同上 | 223 | `reactive({ ..., operatorId: 1, ... })`（提交见 :292） |
-| 同上 | 224 | `reactive({ ..., operatorId: 1, ... })`（提交见 :314） |
+**统一修复口径**：5 个文件新增 `import { usePermissionStore } from '@/stores/permission'` 与 `const permissionStore = usePermissionStore()`；各提交入口取 `const operatorId = permissionStore.session?.userId`，空值时 `ElMessage.warning('未识别当前登录用户，请重新登录后重试'); return` 提示拦截，**不回退 `1`**；同时移除 `redeemForm` / `transferForm` / `form` / `recharge` / `consume` / `refund` 等 reactive 中的 `operatorId: 1` 字段，请求改为传局部 `operatorId`。
+
+| 文件 | 原行 | 提交 | 修改要点 |
+|---|---|---|---|
+| `frontend/meiyetec-web/src/views/crm/care-suggestion.vue` | 506 | `629938a` | `handleGenerate` 入口加守卫；`careSuggestionApi.generate` `operatorId: 1` → `operatorId` |
+| `frontend/meiyetec-web/src/views/wallet/recharge.vue` | 222,223,224（提交 269,292,314） | `629938a` | 移除 `recharge` / `consume` / `refund` 三个 reactive 的 `operatorId: 1`；`submitRecharge` / `submitConsume` / `submitRefund` 各加守卫并传局部 `operatorId` |
+| `frontend/meiyetec-web/src/views/member/index.vue` | 1499,1528,1561 | `1cf362b` | `submitSplit` / `submitTransfer` / `submitRefund` 各加守卫并传局部 `operatorId` |
+| `frontend/meiyetec-web/src/views/package/member-orders.vue` | 593,616,708,903,952,1001,1026,1098,1130 | `1cf362b` | 移除 `redeemForm` / `transferForm` 的 `operatorId: 1`；`submitUpgrade` / `submitSplit` / `submitTransfer` / `submitRefund` / `submitRedeem` / `submitSuspend` / `submitResume` 各加守卫；请求 `operatorId: 1` 与 `redeemForm.operatorId` 均改为局部 `operatorId` |
+| `frontend/meiyetec-web/src/views/package/purchase-dialog.vue` | 98（提交 153） | `1cf362b` | 移除 `form.operatorId: 1`；`submit` 加守卫；`packageApi.purchase({ ...form, operatorId, price: Number(form.price) })` |
 
 > 前端 API 类型 `src/api/package.ts:27,34,40,49,51,61`、`src/api/care-suggestion.ts:34,36`、`src/api/gift-card.ts:10` 中 `operatorId?: number` 本就可选，无需改契约。
 
 ---
 
-## 4. 另议项（需业务确认或单独立项）
+## 4. 当前剩余：仅另议项（需业务确认或单独立项）
 
 | 项 | 位置 | 说明 / 风险 |
 |---|---|---|
@@ -100,11 +91,10 @@
 
 ## 6. 状态与验证边界
 
-- **当前状态**：**Partial**（第一批后端 4 文件 / 6 处已提交 `bb67bf8`；前端 16 处待做；另议项待业务确认）。
+- **当前状态**：**Partial**（第一批后端 4 文件 / 6 处已修 `bb67bf8`；前端 16 处 / 5 文件已修 `629938a` + `1cf362b`；当前仅剩 §4 另议项待业务确认）。
 - **静态 VERIFIED**：grep 穷举、import / 调用链、已验收页面边界核对（本轮未跑测试、未连库）。
 - **运行期 UNVERIFIED**：实际写入 `operator_id` 的值需待后续测试/人工验收；`CommissionBatchService.generateBatch` 运行期不可达（0 调用方）。
 - **问题清单**：
-  1. 前端 16 处 `operatorId: 1` 覆盖真实登录用户（第二批待修）。
-  2. `InventoryConsumptionService:178/194` 收银员兜底语义待业务确认。
-  3. `CommissionBatchService:216` 门店维度 `1L` 另案。
-  4. `CommissionController:805-812` 孤立方法 `return 1L` 另案。
+  1. `InventoryConsumptionService:178/194` 收银员兜底语义待业务确认。
+  2. `CommissionBatchService:216` 门店维度 `1L` 另案。
+  3. `CommissionController:805-812` 孤立方法 `return 1L` 另案。
