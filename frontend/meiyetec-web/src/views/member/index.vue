@@ -901,6 +901,9 @@ import { treatmentApi } from '@/api/treatment'
 import { couponApi } from '@/api/coupon'
 import { pointApi } from '@/api/point'
 import { orderApi } from '@/api/pos'
+import { usePermissionStore } from '@/stores/permission'
+
+const permissionStore = usePermissionStore()
 
 const loading = ref(false)
 const submitting = ref(false)
@@ -1491,12 +1494,14 @@ const openSplitRedeem = (row: any) => {
   splitVisible.value = true
 }
 const submitSplit = async () => {
+  const operatorId = permissionStore.session?.userId
+  if (!operatorId) { ElMessage.warning('未识别当前登录用户，请重新登录后重试'); return }
   if (!splitForm.times || splitForm.times < 1) return ElMessage.warning('请填写核销次数')
   splitSubmitting.value = true
   try {
     const res: any = await packageApi.redeemSplit({
       orderId: splitForm.orderId,
-      operatorId: 1,
+      operatorId,
       note: splitForm.note,
       items: [{ times: splitForm.times, serviceItem: splitForm._pkgLabel?.split(' ')[0] || '套餐核销' }]
     })
@@ -1521,11 +1526,13 @@ const openTransfer = async (row: any) => {
   await searchMembersForTransfer('')
 }
 const submitTransfer = async () => {
+  const operatorId = permissionStore.session?.userId
+  if (!operatorId) { ElMessage.warning('未识别当前登录用户，请重新登录后重试'); return }
   if (!transferForm.toMemberId) return ElMessage.warning('请选择目标会员')
   transferSubmitting.value = true
   try {
     const res: any = await packageApi.transfer(transferForm.orderId, {
-      toMemberId: transferForm.toMemberId, operatorId: 1, remark: transferForm.remark
+      toMemberId: transferForm.toMemberId, operatorId, remark: transferForm.remark
     })
     if (res.code === 200) {
       ElMessage.success(res.message || '转赠成功')
@@ -1556,9 +1563,11 @@ const openRefund = (row: any) => {
   refundVisible.value = true
 }
 const submitRefund = async () => {
+  const operatorId = permissionStore.session?.userId
+  if (!operatorId) { ElMessage.warning('未识别当前登录用户，请重新登录后重试'); return }
   refundSubmitting.value = true
   try {
-    const params: any = { operatorId: 1, remark: refundForm.remark }
+    const params: any = { operatorId, remark: refundForm.remark }
     if (refundForm.mode === 'custom') params.amount = Number(refundForm.amount || 0)
     const res: any = await packageApi.refund(refundForm.orderId, params)
     if (res.code === 200) {

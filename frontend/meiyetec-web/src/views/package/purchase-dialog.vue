@@ -63,6 +63,9 @@ import { ElMessage } from 'element-plus'
 import { User } from '@element-plus/icons-vue'
 import { packageApi } from '@/api/package'
 import { memberApi } from '@/api/basic'
+import { usePermissionStore } from '@/stores/permission'
+
+const permissionStore = usePermissionStore()
 
 const props = defineProps<{
   modelValue: boolean
@@ -95,7 +98,6 @@ const form = reactive({
   memberId: null as number | null,
   payMethod: '微信',
   price: 0,
-  operatorId: 1,
   remark: ''
 })
 
@@ -146,11 +148,13 @@ const loadPackages = async () => {
 }
 
 const submit = async () => {
+  const operatorId = permissionStore.session?.userId
+  if (!operatorId) { ElMessage.warning('未识别当前登录用户，请重新登录后重试'); return }
   const valid = await formRef.value?.validate().catch(() => false)
   if (!valid) return
   submitting.value = true
   try {
-    const res: any = await packageApi.purchase({ ...form, price: Number(form.price) })
+    const res: any = await packageApi.purchase({ ...form, operatorId, price: Number(form.price) })
     if (res.code === 200) {
       ElMessage.success(`购买成功！订单号：${res.data.orderNo}，剩余 ${res.data.remainingTimes} 次`)
       emit('success', res.data)

@@ -551,7 +551,10 @@ import { UserFilled, User, Back, Plus, CreditCard, ShoppingCart, Clock, Close, T
 import { Lock as LockIcon, Unlock as UnlockIcon, Switch as SwitchIcon, Promotion as PromotionIcon, Money as MoneyIcon, ArrowUp as ArrowUpIcon, VideoPause as PauseIcon, VideoPlay as PlayIcon } from '@element-plus/icons-vue'
 import { packageApi } from '@/api/package'
 import { memberApi, employeeApi, walletApi } from '@/api/basic'
+import { usePermissionStore } from '@/stores/permission'
 import PurchaseDialog from './purchase-dialog.vue'
+
+const permissionStore = usePermissionStore()
 
 const router = useRouter()
 const memberId = ref<number | null>(null)
@@ -590,7 +593,6 @@ const redeemForm = reactive({
   times: 1,
   serviceItem: '',
   beauticianId: null as number | null,
-  operatorId: 1,
   note: ''
 })
 
@@ -613,7 +615,6 @@ const splitForm = reactive({
 const transferForm = reactive({
   orderId: null as number | null,
   toMemberId: null as number | null,
-  operatorId: 1,
   remark: '',
   _pkgLabel: '',
   _fromName: '',
@@ -688,6 +689,8 @@ const onToPackageChange = (packageId: number | null) => {
 }
 
 const submitUpgrade = async () => {
+  const operatorId = permissionStore.session?.userId
+  if (!operatorId) { ElMessage.warning('未识别当前登录用户，请重新登录后重试'); return }
   if (!upgradeForm.fromOrderId) return
   if (!upgradeForm.toPackageId) { ElMessage.warning('请选择目标套餐'); return }
   await ElMessageBox.confirm(
@@ -705,7 +708,7 @@ const submitUpgrade = async () => {
       fromOrderId: upgradeForm.fromOrderId,
       toPackageId: upgradeForm.toPackageId,
       payMethod: upgradeForm.payMethod,
-      operatorId: 1,
+      operatorId,
       remark: upgradeForm.remark,
       estimatedDiff: upgradeForm._diff
     })
@@ -886,6 +889,8 @@ const openSplit = async (row: any) => {
   if (beauticianOpts.value.length === 0) await loadBeauticians()
 }
 const submitSplit = async () => {
+  const operatorId = permissionStore.session?.userId
+  if (!operatorId) { ElMessage.warning('未识别当前登录用户，请重新登录后重试'); return }
   if (!splitForm.orderId) { ElMessage.warning('请选择套餐'); return }
   if (splitForm.items.length === 0) { ElMessage.warning('请添加至少一个拆分子项'); return }
   if (splitTotalTimes.value > splitForm._remaining) {
@@ -900,7 +905,7 @@ const submitSplit = async () => {
   try {
     const res: any = await packageApi.redeemSplit({
       orderId: splitForm.orderId,
-      operatorId: 1,
+      operatorId,
       note: splitForm.note,
       items: splitForm.items
     })
@@ -938,6 +943,8 @@ const openTransfer = async (row: any) => {
   await loadTransferCandidates()
 }
 const submitTransfer = async () => {
+  const operatorId = permissionStore.session?.userId
+  if (!operatorId) { ElMessage.warning('未识别当前登录用户，请重新登录后重试'); return }
   if (!transferForm.orderId) return
   if (!transferForm.toMemberId) { ElMessage.warning('请选择目标会员'); return }
   await ElMessageBox.confirm(
@@ -949,7 +956,7 @@ const submitTransfer = async () => {
   try {
     const res: any = await packageApi.transfer(transferForm.orderId, {
       toMemberId: transferForm.toMemberId,
-      operatorId: 1,
+      operatorId,
       remark: transferForm.remark
     })
     if (res.code === 200) {
@@ -986,6 +993,8 @@ watch(() => [refundForm.mode, refundForm._price, refundForm._remaining, refundFo
   refundForm._expected = calcExpected()
 })
 const submitRefund = async () => {
+  const operatorId = permissionStore.session?.userId
+  if (!operatorId) { ElMessage.warning('未识别当前登录用户，请重新登录后重试'); return }
   if (!refundForm.orderId) return
   const finalAmount = refundForm.mode === 'auto'
     ? refundForm._expected
@@ -998,7 +1007,7 @@ const submitRefund = async () => {
   if (!refundForm.orderId) return
   refundSubmitting.value = true
   try {
-    const params: any = { operatorId: 1 }
+    const params: any = { operatorId }
     if (refundForm.mode === 'custom') params.amount = finalAmount
     const res: any = await packageApi.refund(refundForm.orderId, params)
     if (res.code === 200) {
@@ -1015,6 +1024,8 @@ const submitRefund = async () => {
 }
 
 const submitRedeem = async () => {
+  const operatorId = permissionStore.session?.userId
+  if (!operatorId) { ElMessage.warning('未识别当前登录用户，请重新登录后重试'); return }
   if (!redeemForm.orderId) { ElMessage.warning('请选择要核销的套餐'); return }
   redeemSubmitting.value = true
   try {
@@ -1023,7 +1034,7 @@ const submitRedeem = async () => {
       times: redeemForm.times,
       serviceItem: redeemForm.serviceItem,
       beauticianId: redeemForm.beauticianId,
-      operatorId: redeemForm.operatorId,
+      operatorId,
       note: redeemForm.note
     })
     if (res.code === 200) {
@@ -1077,6 +1088,8 @@ const openSuspend = (row: any) => {
 }
 
 const submitSuspend = async () => {
+  const operatorId = permissionStore.session?.userId
+  if (!operatorId) { ElMessage.warning('未识别当前登录用户，请重新登录后重试'); return }
   if (!suspendForm.orderId) return
   if (!suspendForm.reason || !suspendForm.reason.trim()) {
     ElMessage.warning('请填写挂起原因')
@@ -1095,7 +1108,7 @@ const submitSuspend = async () => {
       action: 'SUSPEND',
       reason: suspendForm.reason.trim(),
       suspendUntil: suspendForm.suspendUntil || undefined,
-      operatorId: 1
+      operatorId
     })
     if (res.code === 200) {
       ElMessage.success(res.message || '已挂起')
@@ -1117,6 +1130,8 @@ const openResume = (row: any) => {
 }
 
 const submitResume = async () => {
+  const operatorId = permissionStore.session?.userId
+  if (!operatorId) { ElMessage.warning('未识别当前登录用户，请重新登录后重试'); return }
   if (!resumeForm.orderId) return
   await ElMessageBox.confirm('确认恢复该套餐？恢复后套餐将回到「正常」状态。',
     '恢复确认', { type: 'success', confirmButtonText: '确认', cancelButtonText: '取消' }
@@ -1127,7 +1142,7 @@ const submitResume = async () => {
     const res: any = await packageApi.resume(resumeForm.orderId, {
       action: 'RESUME',
       reason: resumeForm.reason || '人工恢复挂起',
-      operatorId: 1
+      operatorId
     })
     if (res.code === 200) {
       ElMessage.success(res.message || '已恢复')
