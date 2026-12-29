@@ -27,8 +27,10 @@ public class WebConfig implements WebMvcConfigurer {
                 .excludePathPatterns(
                         "/auth/login",
                         "/auth/logout",
+                        "/auth/refresh",
                         "/api/auth/login",
                         "/api/auth/logout",
+                        "/api/auth/refresh",
                         "/api/static/**",
                         "/static/**",
                         "/error",
