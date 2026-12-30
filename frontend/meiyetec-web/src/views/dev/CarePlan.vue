@@ -44,12 +44,12 @@
             </el-row>
             <el-form-item label="关注问题">
               <el-checkbox-group v-model="skinForm.concernsList">
-                <el-checkbox label="acne">痘痘</el-checkbox>
-                <el-checkbox label="pigmentation">色斑</el-checkbox>
-                <el-checkbox label="wrinkle">皱纹</el-checkbox>
-                <el-checkbox label="dryness">干燥</el-checkbox>
-                <el-checkbox label="sensitivity">敏感</el-checkbox>
-                <el-checkbox label="dullness">暗沉</el-checkbox>
+                <el-checkbox value="acne">痘痘</el-checkbox>
+                <el-checkbox value="pigmentation">色斑</el-checkbox>
+                <el-checkbox value="wrinkle">皱纹</el-checkbox>
+                <el-checkbox value="dryness">干燥</el-checkbox>
+                <el-checkbox value="sensitivity">敏感</el-checkbox>
+                <el-checkbox value="dullness">暗沉</el-checkbox>
               </el-checkbox-group>
             </el-form-item>
             <el-form-item label="备注">
