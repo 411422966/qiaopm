@@ -315,7 +315,7 @@ function fiscalStatusType(s: string): any {
   if (s === 'PENDING') return 'warning'
   if (s === 'FAILED') return 'danger'
   if (s === 'REFUNDED') return 'info'
-  return ''
+  return 'info'
 }
 
 async function issueInvoice() {
