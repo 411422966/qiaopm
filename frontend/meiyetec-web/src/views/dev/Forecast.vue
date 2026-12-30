@@ -13,7 +13,7 @@
         </div>
       </template>
 
-      <el-tabs v-model="activeTab">
+      <el-tabs v-model="activeTab" @tab-change="onTabChange">
         <!-- 预测曲线 -->
         <el-tab-pane label="预测曲线" name="curve">
           <div class="chart-wrapper">
@@ -128,7 +128,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref, nextTick } from 'vue'
+import { onMounted, onBeforeUnmount, ref, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 import * as echarts from 'echarts'
 import { sysApi } from '@/api/sys'
@@ -149,6 +149,28 @@ const heatmapData = ref<any>(null)
 const recommendations = ref<any[]>([])
 const accuracy = ref<any>(null)
 const accuracyTrend = ref<any[]>([])
+
+const chartInstances = new Map<string, echarts.ECharts>()
+
+function ensureChart(key: string, el: HTMLDivElement | undefined): echarts.ECharts | null {
+  if (!el || !el.clientWidth || !el.clientHeight) return null
+  let chart = chartInstances.get(key)
+  if (!chart) {
+    chart = echarts.init(el)
+    chartInstances.set(key, chart)
+  } else {
+    chart.resize()
+  }
+  return chart
+}
+
+function onTabChange(name: string | number) {
+  nextTick(() => {
+    if (name === 'heatmap') renderHeatmap()
+    if (name === 'accuracy') renderAccuracyChart()
+    if (name === 'curve') renderCurve()
+  })
+}
 
 async function runEtl() {
   etlLoading.value = true
@@ -212,8 +234,8 @@ async function loadAccuracyTrend() {
 }
 
 function renderCurve() {
-  if (!curveChart.value) return
-  const chart = echarts.init(curveChart.value)
+  const chart = ensureChart('curve', curveChart.value)
+  if (!chart) return
   const hist = curveData.value.history || []
   const fc = curveData.value.forecast || []
 
@@ -273,8 +295,8 @@ function renderCurve() {
 }
 
 function renderHeatmap() {
-  if (!heatmapChart.value || !heatmapData.value) return
-  const chart = echarts.init(heatmapChart.value)
+  const chart = ensureChart('heatmap', heatmapChart.value)
+  if (!chart || !heatmapData.value) return
   const matrix: number[][] = heatmapData.value.matrix || []
   const dowLabels = heatmapData.value.dowLabels || ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
 
@@ -321,8 +343,8 @@ function renderHeatmap() {
 }
 
 function renderAccuracyChart() {
-  if (!accuracyChart.value) return
-  const chart = echarts.init(accuracyChart.value)
+  const chart = ensureChart('accuracy', accuracyChart.value)
+  if (!chart) return
   const trend = accuracyTrend.value || []
 
   const dates = trend.map((t: any) => t.evalDate)
@@ -375,16 +397,24 @@ async function applySchedule(row: any) {
 }
 
 onMounted(async () => {
+  const onResize = () => {
+    chartInstances.forEach((chart) => chart.resize())
+  }
+  window.addEventListener('resize', onResize)
+  const observer = new ResizeObserver(onResize)
+  ;[curveChart.value, heatmapChart.value, accuracyChart.value].forEach((el) => el && observer.observe(el))
+
+  onBeforeUnmount(() => {
+    window.removeEventListener('resize', onResize)
+    observer.disconnect()
+    chartInstances.forEach((chart) => chart.dispose())
+    chartInstances.clear()
+  })
+
   await loadCurve()
   await loadHeatmap()
   await loadRecommendations()
   await loadAccuracyTrend()
-
-  window.addEventListener('resize', () => {
-    ;(curveChart.value && echarts.getInstanceByDom(curveChart.value))?.resize()
-    ;(heatmapChart.value && echarts.getInstanceByDom(heatmapChart.value))?.resize()
-    ;(accuracyChart.value && echarts.getInstanceByDom(accuracyChart.value))?.resize()
-  })
 })
 </script>
 
