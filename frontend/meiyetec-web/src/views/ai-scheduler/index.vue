@@ -43,7 +43,7 @@
           <el-table-column prop="weekStart" label="周开始"/>
           <el-table-column prop="staffCount" label="技师数" width="100"/>
           <el-table-column prop="expectedBookings" label="预期订单" width="100"/>
-          <el-table-column prop="generatedAt" label="生成时间" width="200"/>
+          <el-table-column prop="createdAt" label="生成时间" width="200"/>
         </el-table>
       </el-tab-pane>
       <el-tab-pane label="人员负载" name="load">
@@ -83,7 +83,7 @@ async function runForecast() {
     storeId: forecastForm.value.storeId,
     date: forecastForm.value.date.toISOString().substring(0, 10)
   })
-  forecast.value = data || []
+  forecast.value = Array.isArray(data) ? data : []
   ElMessage.success('已预测')
 }
 async function generate() {
@@ -97,7 +97,8 @@ async function generate() {
 }
 async function loadSchedules() {
   const { data } = await aiSchedulerApi.listSchedules()
-  schedules.value = data || []
+  // /ai-scheduler/schedules 返回 Result<Page<AiSchedulePlan>>，行数组在 data.records
+  schedules.value = Array.isArray(data) ? data : (data?.records || [])
 }
 async function loadStaffLoad() {
   const { data } = await aiSchedulerApi.getStaffLoad()
