@@ -103,7 +103,7 @@
               </el-row>
               <el-row :gutter="8" style="margin-top:8px">
                 <el-col :span="12"><el-statistic title="高风险预约" :value="noshowDash.highRiskCount || 0" /></el-col>
-                <el-col :span="12"><el-statistic title="模型准确率" :value="(noshowDash.modelAccuracy || 0) + '%'" /></el-col>
+                <el-col :span="12"><el-statistic title="模型准确率" :value="Number(noshowDash.modelAccuracy || 0)" suffix="%" /></el-col>
               </el-row>
             </el-col>
             <el-col :span="8">
